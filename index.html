@@ -9,6 +9,7 @@
 <style>
 :root{--bg:#101114;--panel:#1a1c21;--ink:#f1efe9;--mute:#a7a8ad;--line:#2e3138;--gold:#f6c14b;--red:#e5484d;--wall:#3b3f46;--ok:#8fd19e}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
 a{color:var(--gold)}
 .band{max-width:1280px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,14px)}
@@ -237,7 +238,7 @@ const slotXY = i => { const r = Math.floor(i / W.cols), c = i % W.cols; return {
 const byDate = (a, b) => (a.release_date || "9999").localeCompare(b.release_date || "9999") || a.title.localeCompare(b.title);
 
 async function load(highlight) {
-  const w = await sb.from("ww_walls").select("*").eq("slug", SLUG).maybeSingle();
+  const w = await sb.from("ww_walls").select("id,slug,name,cols,rows,poster_w,poster_h,gap,wall_w,wall_h,auto_sort,photo_url,corners").eq("slug", SLUG).maybeSingle();
   if (w.error || !w.data) { $("status").textContent = "Couldn't find this wall. Check the link."; return; }
   W = w.data; ["cols","rows"].forEach(k => W[k] = +W[k]); ["poster_w","poster_h","gap"].forEach(k => W[k] = +W[k]); ["wall_w","wall_h"].forEach(k => W[k] = W[k] == null ? null : +W[k]);
   const p = await sb.from("ww_posters").select("*").eq("wall_id", W.id);
