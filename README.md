@@ -1,4 +1,4 @@
-# Wade's Poster Wall
+# The Mattson Movie Poster Wall Builder
 
 Planner for a basement movie poster wall: search movies (TMDB), tap to hang, release-date order by default, drag to rearrange, poster size presets that auto-fit the measured wall, sheet-yield math, and a printable install plan.
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wade's Poster Wall</title>
+<title>The Mattson Movie Poster Wall Builder</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -103,7 +103,7 @@ footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
 </head>
 <body>
 <header class="band" style="padding-bottom:6px">
-  <h1 id="title">Poster wall</h1>
+  <h1 id="title">The Mattson Movie Poster Wall Builder</h1>
   <p class="lede">Plan the basement movie poster wall. Search a movie, tap it to hang it. Posters run in release order, left to right and top to bottom, until you drag one somewhere else. The wall is drawn to scale.</p>
   <div class="dims" id="dims"></div>
   <span class="mode" id="mode">View only</span>
@@ -264,8 +264,6 @@ function tileInner(p) {
 }
 
 function draw(highlight) {
-  document.title = W.name;
-  $("title").textContent = W.name;
   const F = frame(), gw = F.gw, gh = F.gh;
   $("dims").innerHTML = `<span><b>${W.cols} across × ${W.rows} high</b> · ${N()} posters</span><span>Each poster <b>${ft(W.poster_w)} × ${ft(W.poster_h)}</b>, ${ft(W.gap)} gaps</span><span>Poster grid <b>${inch(gw)}</b> wide × <b>${inch(gh)}</b> tall</span>` +
     (F.walled ? `<span>Wall <b>${inch(W.wall_w)}</b> × <b>${inch(W.wall_h)}</b>, margins ${ft(F.ox)} each side, ${ft(F.oy)} top and bottom</span>` : `<span>Wall size not entered yet</span>`);
