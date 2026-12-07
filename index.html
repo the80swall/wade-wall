@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wade's Poster Wall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#101114;--panel:#1a1c21;--ink:#f1efe9;--mute:#a7a8ad;--line:#2e3138;--gold:#f6c14b;--red:#e5484d;--wall:#3b3f46;--ok:#8fd19e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+a{color:var(--gold)}
+.band{max-width:1280px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,14px)}
+h1{font:400 clamp(40px,7vw,68px)/.95 "Bebas Neue",Impact,sans-serif;letter-spacing:.02em;margin:0;color:var(--gold)}
+h2{font:400 30px/1 "Bebas Neue",Impact,sans-serif;letter-spacing:.03em;margin:0 0 12px;color:var(--gold)}
+.lede{color:var(--mute);margin:8px 0 0;max-width:70ch}
+.dims{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:14px;font-size:15px}
+.dims b{color:var(--gold);font-weight:600}
+.mode{display:inline-block;margin-top:12px;padding:3px 10px;border-radius:99px;font-size:13px;font-weight:600;background:#2a2d33;color:var(--mute)}
+.mode.edit{background:#3a2f12;color:var(--gold)}
+button{font:600 15px Inter,sans-serif;cursor:pointer}
+.btn{min-height:44px;padding:0 16px;border-radius:9px;border:1px solid var(--line);background:#23262c;color:var(--ink)}
+.btn:hover{background:#2c3038}
+.btn.pri{background:var(--gold);color:#1b1404;border-color:var(--gold)}
+.btn:disabled{opacity:.5;cursor:default}
+input,select{font:16px Inter,sans-serif;color:var(--ink);background:#0c0d10;border:1px solid var(--line);border-radius:9px;min-height:44px;padding:8px 12px}
+input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px;align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:1fr}}
+/* search */
+.side{position:sticky;top:12px;display:flex;flex-direction:column;gap:16px}
+@media(max-width:900px){.side{position:static;order:-1}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+#q{width:100%}
+#res{margin-top:8px;display:flex;flex-direction:column;max-height:420px;overflow:auto}
+#res button{display:flex;gap:10px;align-items:center;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);color:var(--ink);padding:8px 4px;min-height:60px;font-weight:400}
+#res button:hover{background:#23262c}
+#res button[disabled]{opacity:.55;cursor:default}
+#res img,#res .noimg{width:36px;height:54px;object-fit:cover;border-radius:2px;background:#333;flex:none}
+#res .yr{color:var(--mute)}
+#res .tag{color:var(--ok);font-size:13px;margin-left:6px}
+.small{font-size:13px;color:var(--mute)}
+#msg{min-height:1.4em;margin-top:8px;font-size:14px}
+#msg.err{color:#ff8f8f}#msg.ok{color:var(--ok)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.set label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+.set input,.set select{width:90px}
+/* wall */
+#stageWrap{display:flex;flex-direction:column;align-items:center}
+#rulerTop{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:13px;margin-bottom:6px;width:100%}
+#rulerTop::before,#rulerTop::after{content:"";flex:1;border-top:1px solid #555}
+#stageRow{display:flex;align-items:stretch;gap:8px;width:100%;justify-content:center}
+#rulerSide{writing-mode:vertical-rl;transform:rotate(180deg);display:flex;align-items:center;gap:8px;color:var(--mute);font-size:13px}
+#rulerSide::before,#rulerSide::after{content:"";flex:1;border-left:1px solid #555}
+#wall{position:relative;background:var(--wall);border-radius:3px;box-shadow:0 0 0 10px var(--wall),0 14px 40px rgba(0,0,0,.6);margin:10px}
+.t{position:absolute;border-radius:2px;overflow:hidden;background:#24272d;box-shadow:0 2px 6px rgba(0,0,0,.55);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.t img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.t .nm{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:3px;font:600 11px/1.15 Inter,sans-serif;color:#ddd}
+.t.empty{background:transparent;box-shadow:none;border:1.5px dashed rgba(255,255,255,.22)}
+.t .num{position:absolute;left:3px;top:2px;font-size:10px;color:rgba(255,255,255,.35)}
+.t.filled{cursor:pointer}
+.editing .t.filled{touch-action:none;cursor:grab}
+.t.drop{outline:3px solid var(--gold);outline-offset:1px}
+.t.src{opacity:.25}
+.t.new{animation:pop .5s ease-out}
+@keyframes pop{from{transform:scale(1.25);box-shadow:0 0 0 4px var(--gold)}to{transform:none}}
+#ghost{position:fixed;z-index:60;pointer-events:none;border-radius:2px;overflow:hidden;box-shadow:0 12px 30px rgba(0,0,0,.7);transform:translate(-50%,-50%) rotate(-3deg);opacity:.92}
+#ghost img{width:100%;height:100%;object-fit:cover;display:block}
+.cap{color:var(--mute);font-size:13px;text-align:center;margin-top:16px;max-width:60ch}
+.tools{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+#status{color:var(--mute);text-align:center;font-size:14px;min-height:1.4em;margin-top:8px}
+/* deck */
+#deck{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:10px;min-height:110px;border:1.5px dashed var(--line);border-radius:12px;padding:10px}
+#deck.drop{border-color:var(--gold)}
+#deck .t{position:relative;aspect-ratio:2/3}
+#deckEmpty{color:var(--mute);font-size:14px;grid-column:1/-1;align-self:center;text-align:center}
+/* plan */
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--mute);font-weight:600}
+td.n{color:var(--mute)}
+/* sheet */
+#sheet{position:fixed;inset:0;z-index:50;background:rgba(5,6,8,.75);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+#sheet[hidden]{display:none}
+.scard{position:relative;width:100%;max-width:700px;max-height:88vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px}
+@media(min-width:700px){#sheet{align-items:center}}
+.sx{position:absolute;top:6px;right:6px;width:44px;height:44px;border:0;background:none;color:var(--mute);font-size:28px}
+.sg{display:grid;grid-template-columns:170px minmax(0,1fr);gap:18px}
+.sg img{width:100%;border-radius:4px;display:block}
+.sg h3{font:400 30px/1 "Bebas Neue",Impact,sans-serif;color:var(--gold);margin:0 40px 6px 0;letter-spacing:.02em}
+.sg dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 12px;margin:10px 0 14px;font-size:14px}
+.sg dt{color:var(--mute)}.sg dd{margin:0}
+.tagline{font-style:italic;color:var(--mute);margin:0}
+.imdb{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:9px;background:#f5c518;color:#111;font-weight:600;text-decoration:none}
+.btn.del{border-color:#5a2426;color:#ff9a9a}
+@media(max-width:520px){.sg{grid-template-columns:110px minmax(0,1fr)}.sg dl{grid-template-columns:1fr;gap:0}.sg dt{margin-top:6px}}
+footer{color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
+@media print{body{background:#fff;color:#000}.side,.tools,#deckBand,header .mode,footer,#status{display:none!important}.layout{grid-template-columns:1fr}th,td{border-color:#ccc}h1,h2{color:#000}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:6px">
+  <h1 id="title">Poster wall</h1>
+  <p class="lede">Plan the basement movie poster wall. Search a movie, tap it to hang it. Posters run in release order, left to right and top to bottom, until you drag one somewhere else. The wall is drawn to scale.</p>
+  <div class="dims" id="dims"></div>
+  <span class="mode" id="mode">View only</span>
+</header>
+
+<main class="band layout" id="main">
+  <section>
+    <div id="stageWrap">
+      <div id="rulerTop"></div>
+      <div id="stageRow"><div id="rulerSide"></div><div id="wall"></div></div>
+      <p id="status">Loading the wall…</p>
+      <div class="tools" id="tools" hidden>
+        <button class="btn" id="autoBtn" type="button">Sort by release date</button>
+        <button class="btn" id="printBtn" type="button">Print install plan</button>
+      </div>
+      <p class="cap" id="cap"></p>
+    </div>
+    <div id="deckBand" style="margin-top:26px">
+      <h2>On deck</h2>
+      <p class="small" style="margin:-6px 0 10px">Movies that don't have a spot yet. Drag one onto the wall, or drag a wall poster here to take it down.</p>
+      <div id="deck"><span id="deckEmpty">Nothing waiting. Every movie has a spot.</span></div>
+    </div>
+    <div style="margin-top:30px">
+      <h2>Install plan</h2>
+      <p class="small" style="margin:-6px 0 10px" id="planNote"></p>
+      <div style="overflow-x:auto"><table id="plan"></table></div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card" id="addCard" hidden>
+      <h2>Add a movie</h2>
+      <input id="q" type="search" placeholder="Search any movie title" autocomplete="off" aria-label="Search movies">
+      <div id="res"></div>
+      <div id="msg" role="status"></div>
+      <label class="small" style="display:block;margin-top:6px">Your name (optional, shows who added it)<br>
+        <input id="who" maxlength="30" style="width:100%;margin-top:4px" placeholder="Wade"></label>
+    </div>
+    <div class="card set" id="setCard" hidden>
+      <h2>Wall setup</h2>
+      <label style="margin-bottom:10px">Poster size
+        <select id="sSize" style="width:100%">
+          <option value="8x12">8 × 12 in</option>
+          <option value="8x12.125">8 × 12⅛ in (compact)</option>
+          <option value="9.375x14.25">9⅜ × 14¼ in (mid)</option>
+          <option value="11.75x17.875">11¾ × 17⅞ in (large)</option>
+          <option value="custom">Custom…</option>
+        </select></label>
+      <div class="row" id="customRow" hidden style="margin-bottom:10px">
+        <label>Poster W (in)<input id="sPW" type="number" min="1" max="60" step="0.125"></label>
+        <label>Poster H (in)<input id="sPH" type="number" min="1" max="60" step="0.125"></label>
+      </div>
+      <div class="row">
+        <label>Wall W (in)<input id="sWW" type="number" min="0" max="1200" step="0.25" placeholder="?"></label>
+        <label>Wall H (in)<input id="sWH" type="number" min="0" max="1200" step="0.25" placeholder="?"></label>
+        <label>Gap (in)<select id="sGap"><option>0.25</option><option>0.375</option><option>0.5</option><option>0.75</option><option>1</option><option>1.5</option><option>2</option></select></label>
+      </div>
+      <p class="small" style="margin:6px 0 10px">Enter the wall's measured width and height and the grid fits itself. Leave them blank to set the grid by hand.</p>
+      <div class="row">
+        <label>Across<input id="sCols" type="number" min="1" max="30"></label>
+        <label>High<input id="sRows" type="number" min="1" max="30"></label>
+        <label>Min margin (in)<input id="sMar" type="number" min="0" max="48" step="0.5" value="2"></label>
+      </div>
+      <p class="small" id="preview" style="margin:10px 0 0;color:var(--ink)"></p>
+      <button class="btn pri" id="saveSet" type="button" style="margin-top:12px">Save setup</button>
+      <p class="small" id="setMsg" style="margin:8px 0 0"></p>
+    </div>
+    <div class="card set" id="cutCard">
+      <h2>Cutting</h2>
+      <div class="row">
+        <label>Sheet W (in)<input id="kSW" type="number" min="6" max="120" step="0.25" value="48"></label>
+        <label>Sheet H (in)<input id="kSH" type="number" min="6" max="120" step="0.25" value="48"></label>
+        <label>Kerf (in)<input id="kK" type="number" min="0" max="0.5" step="0.01" value="0.09"></label>
+      </div>
+      <div id="yield" style="margin-top:10px"></div>
+    </div>
+    <div class="card" id="shareCard" hidden>
+      <h2>Share</h2>
+      <p class="small" style="margin-top:-4px">Anyone with the edit link can add, move and remove posters. Send the view link to people who should just look.</p>
+      <div class="row"><button class="btn" id="cpEdit" type="button">Copy edit link</button><button class="btn" id="cpView" type="button">Copy view link</button></div>
+      <p class="small" id="cpMsg" style="margin:8px 0 0"></p>
+    </div>
+  </aside>
+</main>
+
+<div id="sheet" hidden><div class="scard" role="dialog" aria-modal="true" aria-label="Movie details"><button class="sx" type="button" aria-label="Close">×</button><div id="sheetBody"></div></div></div>
+
+<footer class="band">Movie data and poster images from <a href="https://www.themoviedb.org/">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+const SUPABASE_URL = "https://ljklcxznfiqctyrofwji.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imxqa2xjeHpuZmlxY3R5cm9md2ppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzMjkyMTgsImV4cCI6MjExMTkwNTIxOH0.GrkChEVX14uU_LF9Aj3pgmnwI9h0toXC7jczJyd853s";
+const IMG = "https://image.tmdb.org/t/p/";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const yr = d => d ? String(d).slice(0, 4) : "";
+
+// ---- who am I: ?w=slug&k=editkey ----
+const params = new URLSearchParams(location.search);
+const SLUG = (params.get("w") || "wade").toLowerCase().replace(/[^a-z0-9-]/g, "");
+const KEYSTORE = "ww-key-" + SLUG;
+let KEY = null;
+try { KEY = localStorage.getItem(KEYSTORE); } catch (e) {}
+if (params.get("k")) {
+  KEY = params.get("k");
+  try { localStorage.setItem(KEYSTORE, KEY); } catch (e) {}
+  params.delete("k");
+  history.replaceState(null, "", location.pathname + (params.toString() ? "?" + params : ""));
+}
+try { $("who").value = localStorage.getItem("ww-who") || ""; } catch (e) {}
+let EDIT = false;
+
+let W = null, P = [], slots = [], deck = [];
+const N = () => W.cols * W.rows;
+const inch = n => {
+  const v = Math.round(n * 8) / 8, ft = Math.floor(v / 12), r = v - ft * 12;
+  const frac = r => { const w = Math.floor(r), f = r - w; const m = {0:"",0.125:"⅛",0.25:"¼",0.375:"⅜",0.5:"½",0.625:"⅝",0.75:"¾",0.875:"⅞"}[f] ?? ""; return (w || !m ? w : "") + m; };
+  return frac(v) + " in" + (ft ? ` (${ft} ft${r ? " " + frac(r) + " in" : ""})` : "");
+};
+const gridW = () => W.cols * W.poster_w + (W.cols - 1) * W.gap;
+const gridH = () => W.rows * W.poster_h + (W.rows - 1) * W.gap;
+const frame = () => {
+  const gw = gridW(), gh = gridH();
+  const ow = Math.max(W.wall_w || 0, gw), oh = Math.max(W.wall_h || 0, gh);
+  return { gw, gh, ow, oh, ox: (ow - gw) / 2, oy: (oh - gh) / 2, walled: !!(W.wall_w && W.wall_h) };
+};
+const ft = n => inch(n).replace(/ \(.*/, "");
+const slotXY = i => { const r = Math.floor(i / W.cols), c = i % W.cols; return { r, c, x: c * (+W.poster_w + +W.gap), y: r * (+W.poster_h + +W.gap) }; };
+const byDate = (a, b) => (a.release_date || "9999").localeCompare(b.release_date || "9999") || a.title.localeCompare(b.title);
+
+async function load(highlight) {
+  const w = await sb.from("ww_walls").select("*").eq("slug", SLUG).maybeSingle();
+  if (w.error || !w.data) { $("status").textContent = "Couldn't find this wall. Check the link."; return; }
+  W = w.data; ["cols","rows"].forEach(k => W[k] = +W[k]); ["poster_w","poster_h","gap"].forEach(k => W[k] = +W[k]); ["wall_w","wall_h"].forEach(k => W[k] = W[k] == null ? null : +W[k]);
+  const p = await sb.from("ww_posters").select("*").eq("wall_id", W.id);
+  if (p.error) { $("status").textContent = "Couldn't load the posters. Try refreshing."; return; }
+  P = p.data;
+  arrange();
+  draw(highlight);
+}
+
+function arrange() {
+  slots = new Array(N()).fill(null); deck = [];
+  if (W.auto_sort) {
+    [...P].sort(byDate).forEach((p, i) => i < N() ? slots[i] = p : deck.push(p));
+  } else {
+    P.forEach(p => (p.pos != null && p.pos < N() && !slots[p.pos]) ? slots[p.pos] = p : deck.push(p));
+    deck.sort(byDate);
+  }
+}
+
+function tileInner(p) {
+  return p.poster_path ? `<img src="${IMG}w342${esc(p.poster_path)}" alt="${esc(p.title)} (${yr(p.release_date)})" loading="lazy" draggable="false">`
+    : `<span class="nm">${esc(p.title)}<br>${yr(p.release_date)}</span>`;
+}
+
+function draw(highlight) {
+  document.title = W.name;
+  $("title").textContent = W.name;
+  const F = frame(), gw = F.gw, gh = F.gh;
+  $("dims").innerHTML = `<span><b>${W.cols} across × ${W.rows} high</b> · ${N()} posters</span><span>Each poster <b>${ft(W.poster_w)} × ${ft(W.poster_h)}</b>, ${ft(W.gap)} gaps</span><span>Poster grid <b>${inch(gw)}</b> wide × <b>${inch(gh)}</b> tall</span>` +
+    (F.walled ? `<span>Wall <b>${inch(W.wall_w)}</b> × <b>${inch(W.wall_h)}</b>, margins ${ft(F.ox)} each side, ${ft(F.oy)} top and bottom</span>` : `<span>Wall size not entered yet</span>`);
+  $("rulerTop").textContent = (F.walled ? "Wall " : "Grid ") + inch(F.ow); $("rulerSide").textContent = (F.walled ? "Wall " : "Grid ") + inch(F.oh);
+  const wall = $("wall");
+  wall.style.aspectRatio = `${F.ow} / ${F.oh}`;
+  wall.style.width = `min(calc(100% - 50px), calc(80vh * ${F.ow / F.oh}))`;
+  wall.classList.toggle("editing", EDIT);
+  let h = "";
+  for (let i = 0; i < N(); i++) {
+    const { x, y } = slotXY(i), p = slots[i];
+    const st = `left:${(x + F.ox) / F.ow * 100}%;top:${(y + F.oy) / F.oh * 100}%;width:${W.poster_w / F.ow * 100}%;height:${W.poster_h / F.oh * 100}%`;
+    h += p ? `<div class="t filled${highlight === p.id ? " new" : ""}" data-slot="${i}" data-pid="${p.id}" style="${st}" title="${esc(p.title)} (${yr(p.release_date)})">${tileInner(p)}</div>`
+      : `<div class="t empty" data-slot="${i}" style="${st}"><span class="num">${i + 1}</span></div>`;
+  }
+  wall.innerHTML = h;
+  $("deck").innerHTML = deck.length ? deck.map(p => `<div class="t filled" data-deck="1" data-pid="${p.id}" title="${esc(p.title)} (${yr(p.release_date)})">${tileInner(p)}</div>`).join("") : `<span id="deckEmpty">Nothing waiting. Every movie has a spot.</span>`;
+  const filled = slots.filter(Boolean).length;
+  $("status").textContent = `${filled} of ${N()} spots filled` + (deck.length ? `, ${deck.length} on deck` : "") + `. ` + (W.auto_sort ? "Sorted by release date." : "Custom order.");
+  $("cap").textContent = EDIT ? "Tap a poster for details or to remove it. Drag a poster onto another spot to swap them." : "Tap a poster for details.";
+  $("tools").hidden = false;
+  $("autoBtn").hidden = !EDIT || W.auto_sort;
+  // settings
+  $("sCols").value = W.cols; $("sRows").value = W.rows; $("sPW").value = W.poster_w; $("sPH").value = W.poster_h;
+  $("sWW").value = W.wall_w ?? ""; $("sWH").value = W.wall_h ?? "";
+  const sz = W.poster_w + "x" + W.poster_h; $("sSize").value = [...$("sSize").options].some(o => o.value === sz) ? sz : "custom";
+  $("customRow").hidden = $("sSize").value !== "custom";
+  $("sGap").value = String(W.gap); if ($("sGap").value !== String(W.gap)) { $("sGap").add(new Option(W.gap)); $("sGap").value = String(W.gap); }
+  preview(); drawYield();
+  drawPlan();
+}
+
+function drawPlan() {
+  const F = frame();
+  $("planNote").textContent = (F.walled ? `Measured from the wall's top-left corner (left edge and ceiling line) to each poster's top-left corner. The grid starts ${ft(F.ox)} in from the left and ${ft(F.oy)} down.` : `Measured from the grid's top-left corner to each poster's top-left corner. Enter the wall size to get measurements from the wall edges.`) + ` Spacers: ${ft(W.gap)}.`;
+  let h = "<tr><th>#</th><th>Row</th><th>Col</th><th>From left</th><th>From top</th><th>Movie</th><th>Year</th></tr>";
+  slots.forEach((p, i) => { const { r, c, x, y } = slotXY(i); h += `<tr><td class="n">${i + 1}</td><td>${r + 1}</td><td>${c + 1}</td><td>${ft(x + F.ox)}</td><td>${ft(y + F.oy)}</td><td>${p ? esc(p.title) : '<span class="n">empty</span>'}</td><td>${p ? yr(p.release_date) : ""}</td></tr>`; });
+  $("plan").innerHTML = h;
+}
+
+async function rpc(fn, args) {
+  const { data, error } = await sb.rpc(fn, { p_slug: SLUG, p_key: KEY, ...args });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+// ---- search & add ----
+let timer = null, seq = 0, lastResults = [];
+$("q").addEventListener("input", () => {
+  clearTimeout(timer);
+  const term = $("q").value.trim();
+  if (term.length < 2) { $("res").innerHTML = ""; return; }
+  timer = setTimeout(async () => {
+    const mine = ++seq;
+    const { data, error } = await sb.functions.invoke("tmdb", { body: { action: "search", q: term } });
+    if (mine !== seq) return;
+    if (error || !Array.isArray(data)) { $("res").innerHTML = '<p class="small">Search failed. Try again.</p>'; return; }
+    lastResults = data;
+    if (!data.length) { $("res").innerHTML = '<p class="small">No matches.</p>'; return; }
+    const have = new Set(P.map(p => p.tmdb_id));
+    $("res").innerHTML = data.map((m, k) => `<button type="button" data-k="${k}"${have.has(m.tmdb_id) ? " disabled" : ""}>${m.poster_path ? `<img src="${IMG}w92${esc(m.poster_path)}" alt="">` : '<span class="noimg"></span>'}<span>${esc(m.title)} <span class="yr">${yr(m.release_date)}</span>${have.has(m.tmdb_id) ? '<span class="tag">On the wall</span>' : ""}</span></button>`).join("");
+  }, 280);
+});
+$("res").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-k]"); if (!b || b.disabled) return;
+  const m = lastResults[+b.dataset.k];
+  const who = $("who").value.trim(); try { localStorage.setItem("ww-who", who); } catch (e) {}
+  b.disabled = true; $("msg").className = ""; $("msg").textContent = "Hanging " + m.title + "…";
+  try {
+    const r = await rpc("ww_add", { p_movie: m, p_by: who || null });
+    await load(r.id);
+    const onDeck = deck.some(p => p.id === r.id);
+    $("msg").className = "ok"; $("msg").textContent = m.title + (onDeck ? " is on deck. The wall is full, so drag it up to swap something out." : " is on the wall.");
+    b.querySelector("span").insertAdjacentHTML("beforeend", '<span class="tag">On the wall</span>');
+    const el = document.querySelector(`.t[data-pid="${r.id}"]`); if (el && window.innerWidth < 900) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  } catch (err) { b.disabled = false; $("msg").className = "err"; $("msg").textContent = err.message; }
+});
+
+// ---- drag and drop (pointer events, works with touch) ----
+let drag = null;
+const findPoster = id => P.find(p => p.id === id);
+document.addEventListener("pointerdown", e => {
+  const t = e.target.closest(".t.filled"); if (!t || e.button > 0) return;
+  drag = { t, id: +t.dataset.pid, from: t.dataset.slot != null ? +t.dataset.slot : "deck", x: e.clientX, y: e.clientY, on: false };
+  if (EDIT) e.preventDefault();
+});
+document.addEventListener("pointermove", e => {
+  if (!drag || !EDIT) return;
+  if (!drag.on) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 7) return;
+    drag.on = true;
+    const r = drag.t.getBoundingClientRect(), g = document.createElement("div");
+    g.id = "ghost"; g.style.width = r.width * 1.1 + "px"; g.style.height = r.height * 1.1 + "px"; g.innerHTML = drag.t.innerHTML;
+    document.body.appendChild(g); drag.t.classList.add("src");
+  }
+  const g = $("ghost"); g.style.left = e.clientX + "px"; g.style.top = e.clientY + "px";
+  document.querySelectorAll(".drop").forEach(x => x.classList.remove("drop"));
+  const tgt = target(e); if (tgt) tgt.classList.add("drop");
+});
+function target(e) {
+  const el = document.elementFromPoint(e.clientX, e.clientY); if (!el) return null;
+  return el.closest("#wall .t") || el.closest("#deck");
+}
+document.addEventListener("pointerup", async e => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (!d.on) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 7) openCard(d.id); return; }
+  $("ghost")?.remove(); d.t.classList.remove("src");
+  document.querySelectorAll(".drop").forEach(x => x.classList.remove("drop"));
+  const tgt = target(e); if (!tgt) return;
+  const p = findPoster(d.id);
+  if (tgt.id === "deck") {
+    if (d.from === "deck") return;
+    slots[d.from] = null; deck.push(p); deck.sort(byDate);
+  } else {
+    const to = +tgt.dataset.slot; if (to === d.from) return;
+    const other = slots[to];
+    if (d.from === "deck") { deck = deck.filter(x => x.id !== p.id); if (other) { deck.push(other); deck.sort(byDate); } }
+    else slots[d.from] = other;
+    slots[to] = p;
+  }
+  await saveLayout();
+});
+document.addEventListener("pointercancel", () => { if (drag) { $("ghost")?.remove(); drag.t.classList.remove("src"); drag = null; } });
+
+async function saveLayout() {
+  W.auto_sort = false;
+  slots.forEach((p, i) => { if (p) p.pos = i; }); deck.forEach(p => p.pos = null);
+  draw();
+  try { await rpc("ww_set_layout", { p_layout: P.map(p => ({ id: p.id, pos: p.pos })) }); }
+  catch (err) { $("status").textContent = "Couldn't save that move: " + err.message; load(); }
+}
+$("autoBtn").addEventListener("click", async () => {
+  if (!confirmSoft()) return;
+  try { await rpc("ww_set_auto", {}); await load(); } catch (err) { $("status").textContent = err.message; }
+});
+function confirmSoft() { const b = $("autoBtn"); if (b.dataset.armed) return true; b.dataset.armed = 1; b.textContent = "Tap again to re-sort (undoes your custom order)"; setTimeout(() => { delete b.dataset.armed; b.textContent = "Sort by release date"; }, 4000); return false; }
+$("printBtn").addEventListener("click", () => window.print());
+
+// ---- settings ----
+$("saveSet").addEventListener("click", async () => {
+  const f = setupValues();
+  const v = { p_cols: f.cols, p_rows: f.rows, p_gap: f.gap, p_poster_w: f.pw, p_poster_h: f.ph, p_wall_w: f.ww || null, p_wall_h: f.wh || null };
+  if (![v.p_cols, v.p_rows, v.p_poster_w, v.p_poster_h].every(x => x > 0)) { $("setMsg").textContent = "Poster size and grid need numbers, and the wall has to fit at least one poster."; return; }
+  try { await rpc("ww_set_size", v); $("setMsg").textContent = "Saved."; await load(); }
+  catch (err) { $("setMsg").textContent = err.message; }
+});
+
+function sizeVals() {
+  const v = $("sSize").value;
+  if (v === "custom") return [+$("sPW").value, +$("sPH").value];
+  return v.split("x").map(Number);
+}
+function setupValues() {
+  const [pw, ph] = sizeVals(), gap = +$("sGap").value, ww = +$("sWW").value || 0, wh = +$("sWH").value || 0, mar = Math.max(0, +$("sMar").value || 0);
+  let cols = +$("sCols").value, rows = +$("sRows").value, fit = false;
+  if (ww > 0 && wh > 0 && pw > 0 && ph > 0) {
+    cols = Math.floor((ww - 2 * mar + gap) / (pw + gap)); rows = Math.floor((wh - 2 * mar + gap) / (ph + gap)); fit = true;
+  }
+  return { pw, ph, gap, ww, wh, mar, cols, rows, fit };
+}
+function preview() {
+  const f = setupValues();
+  $("sCols").disabled = $("sRows").disabled = f.fit;
+  if (f.fit) { $("sCols").value = f.cols; $("sRows").value = f.rows; }
+  if (!(f.cols > 0 && f.rows > 0 && f.pw > 0 && f.ph > 0)) { $("preview").textContent = "That poster size doesn't fit the wall."; return; }
+  const gw = f.cols * f.pw + (f.cols - 1) * f.gap, gh = f.rows * f.ph + (f.rows - 1) * f.gap, n = f.cols * f.rows;
+  const over = Math.max(0, P.length - n);
+  $("preview").innerHTML = `<b>${f.cols} × ${f.rows} = ${n} posters</b>, grid ${ft(gw)} × ${ft(gh)}` +
+    (f.fit ? `, margins ${ft((f.ww - gw) / 2)} sides, ${ft((f.wh - gh) / 2)} top and bottom` : "") +
+    (P.length ? `. ${Math.min(P.length, n)} of the ${P.length} movies fit` + (over ? `, ${over} go on deck` : "") : "") + ".";
+}
+["sSize","sPW","sPH","sWW","sWH","sGap","sCols","sRows","sMar"].forEach(id => $(id).addEventListener("input", () => { $("customRow").hidden = $("sSize").value !== "custom"; preview(); }));
+
+// sheet yield: best upright grid plus a rotated strip, trying every split
+function yieldFor(pw, ph, sw, sh, k) {
+  const fit = (len, piece) => piece > 0 ? Math.max(0, Math.floor((len + k) / (piece + k))) : 0;
+  let best = 0;
+  for (const [a, b] of [[pw, ph], [ph, pw]]) {
+    const across = fit(sw, a);
+    for (let rows = 0; rows <= fit(sh, b); rows++) {
+      const rem = rows ? sh - rows * (b + k) : sh;
+      best = Math.max(best, across * rows + fit(sw, b) * fit(rem, a));
+    }
+  }
+  return best;
+}
+const PRESETS = [[8, 12], [8, 12.125], [9.375, 14.25], [11.75, 17.875]];
+function drawYield() {
+  if (!W) return;
+  const sw = +$("kSW").value, sh = +$("kSH").value, k = +$("kK").value || 0;
+  const sizes = PRESETS.some(([a, b]) => a === W.poster_w && b === W.poster_h) ? PRESETS : [...PRESETS, [W.poster_w, W.poster_h]];
+  const ww = W.wall_w, wh = W.wall_h, mar = Math.max(0, +$("sMar").value || 0);
+  let h = `<table><tr><th>Size</th><th>Per sheet</th><th>On wall</th><th>Sheets</th></tr>`;
+  sizes.forEach(([a, b]) => {
+    const per = yieldFor(a, b, sw, sh, k);
+    const n = ww && wh ? Math.max(0, Math.floor((ww - 2 * mar + W.gap) / (a + W.gap))) * Math.max(0, Math.floor((wh - 2 * mar + W.gap) / (b + W.gap))) : (a === W.poster_w && b === W.poster_h ? N() : null);
+    const cur = a === W.poster_w && b === W.poster_h;
+    h += `<tr${cur ? ' style="color:var(--gold)"' : ""}><td>${ft(a)} × ${ft(b)}</td><td>${per}</td><td>${n ?? "?"}</td><td>${n && per ? Math.ceil(n / per) : "?"}</td></tr>`;
+  });
+  $("yield").innerHTML = h + `</table><p class="small" style="margin:6px 0 0">Straight saw cuts with ${k} in kerf, mixing upright and rotated pieces for the best count. "On wall" uses the wall size once it's entered.</p>`;
+}
+["kSW","kSH","kK"].forEach(id => $(id).addEventListener("input", drawYield));
+
+// ---- share ----
+const base = location.origin + location.pathname + (SLUG !== "wade" ? "?w=" + SLUG : "");
+async function copy(txt) { try { await navigator.clipboard.writeText(txt); $("cpMsg").textContent = "Copied: " + txt; } catch (e) { $("cpMsg").textContent = txt; } }
+$("cpEdit").addEventListener("click", () => copy(base + (base.includes("?") ? "&" : "?") + "k=" + KEY));
+$("cpView").addEventListener("click", () => copy(base));
+
+// ---- details sheet ----
+const cache = new Map();
+const money = n => n >= 1e9 ? "$" + (n / 1e9).toFixed(1) + "B" : "$" + Math.round(n / 1e6) + "M";
+function closeCard() { $("sheet").hidden = true; document.body.style.overflow = ""; }
+$("sheet").addEventListener("click", e => { if (e.target.id === "sheet" || e.target.closest(".sx")) closeCard(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeCard(); });
+async function openCard(pid) {
+  const p = findPoster(pid); if (!p) return;
+  $("sheet").hidden = false; document.body.style.overflow = "hidden";
+  const box = $("sheetBody"); box.innerHTML = '<p class="small">Loading…</p>';
+  let d = cache.get(p.tmdb_id);
+  if (!d) {
+    const r = await sb.functions.invoke("tmdb", { body: { action: "details", q: p.tmdb_id } });
+    d = (r.error || !r.data || r.data.error) ? {} : r.data; cache.set(p.tmdb_id, d);
+  }
+  const si = slots.indexOf(p), where = si >= 0 ? (() => { const { r, c, x, y } = slotXY(si), F = frame(); return `Spot ${si + 1}: row ${r + 1}, column ${c + 1} (${ft(x + F.ox)} from left, ${ft(y + F.oy)} from top)`; })() : "On deck";
+  const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
+  box.innerHTML = `<div class="sg">${p.poster_path ? `<img src="${IMG}w342${esc(p.poster_path)}" alt="${esc(p.title)} poster">` : "<div></div>"}<div>
+    <h3>${esc(p.title)} <span style="color:var(--mute)">${yr(p.release_date)}</span></h3>
+    ${d.tagline ? `<p class="tagline">${esc(d.tagline)}</p>` : ""}
+    <dl>${row("On the wall", esc(where))}${row("Added by", esc(p.added_by || ""))}${row("Directed by", esc((d.directors || []).join(", ")))}${row("Starring", esc((d.cast || []).join(", ")))}${row("Released", esc(p.release_date || ""))}${row("Runtime", d.runtime ? Math.floor(d.runtime / 60) + "h " + d.runtime % 60 + "m" : "")}${row("Box office", d.revenue ? money(d.revenue) : "")}</dl>
+    <div class="row">${d.imdb_id ? `<a class="imdb" href="https://www.imdb.com/title/${esc(d.imdb_id)}/" target="_blank" rel="noopener">IMDb</a>` : ""}
+    ${p.poster_path ? `<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)" href="${IMG}original${esc(p.poster_path)}" target="_blank" rel="noopener">Full-size image</a>` : ""}
+    ${EDIT ? `<button class="btn del" id="rm" type="button">Remove from wall</button>` : ""}</div></div></div>`;
+  if (EDIT) $("rm").onclick = async () => {
+    const b = $("rm"); if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = "Tap again to remove"; return; }
+    try { await rpc("ww_remove", { p_id: p.id }); closeCard(); await load(); } catch (err) { b.textContent = err.message; }
+  };
+}
+
+// ---- start ----
+(async () => {
+  if (KEY) {
+    const { data } = await sb.rpc("ww_check_key", { p_slug: SLUG, p_key: KEY });
+    EDIT = !!data;
+    if (!EDIT) { try { localStorage.removeItem(KEYSTORE); } catch (e) {} KEY = null; }
+  }
+  $("mode").textContent = EDIT ? "Edit mode" : "View only";
+  $("mode").classList.toggle("edit", EDIT);
+  ["addCard", "setCard", "shareCard"].forEach(id => $(id).hidden = !EDIT);
+  await load();
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !drag) load(); });
+})();
+}
+</script>
+</body>
+</html>
