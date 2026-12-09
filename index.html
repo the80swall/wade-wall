@@ -180,7 +180,7 @@ main.layout{padding-top:8px;gap:20px}
           <option value="8x12">8 × 12 in</option>
           <option value="8x12.125">8 × 12⅛ in (compact)</option>
           <option value="9.375x14.25">9⅜ × 14¼ in (mid)</option>
-          <option value="10.6x15.9">10.6 × 15.9 in (large, 2:3)</option>
+          <option value="10.5x15.75">10½ × 15¾ in (large, 2:3)</option>
           <option value="11.75x17.875">11¾ × 17⅞ in (extra large)</option>
           <option value="custom">Custom…</option>
         </select></label>
@@ -207,8 +207,8 @@ main.layout{padding-top:8px;gap:20px}
       <h2>Cutting</h2>
       <div class="row">
         <label>Sheet W (in)<input id="kSW" type="number" min="6" max="120" step="0.25" value="48"></label>
-        <label>Sheet H (in)<input id="kSH" type="number" min="6" max="120" step="0.25" value="48"></label>
-        <label>Kerf (in)<input id="kK" type="number" min="0" max="0.5" step="0.01" value="0.09"></label>
+        <label>Sheet H (in)<input id="kSH" type="number" min="6" max="120" step="0.25" value="96"></label>
+        <label>Kerf (in)<input id="kK" type="number" min="0" max="0.5" step="0.005" value="0.125"></label>
       </div>
       <div id="yield" style="margin-top:10px"></div>
     </div>
@@ -266,7 +266,7 @@ const frame = () => {
   return { gw, gh, ow, oh, ox: (ow - gw) / 2, oy: (oh - gh) / 2, walled: !!(W.wall_w && W.wall_h) };
 };
 const ft = n => inch(n).replace(/ \(.*/, "");
-// poster sizes: eighths read as fractions, anything else (10.6 × 15.9) as exact decimals
+// poster sizes: eighths read as fractions, anything else as exact decimals
 const psz = n => Number.isInteger(n * 8) ? ft(n) : +(+n).toFixed(3) + " in";
 const slotXY = i => { const r = Math.floor(i / W.cols), c = i % W.cols; return { r, c, x: c * (+W.poster_w + +W.gap), y: r * (+W.poster_h + +W.gap) }; };
 const byDate = (a, b) => (a.release_date || "9999").localeCompare(b.release_date || "9999") || a.title.localeCompare(b.title);
@@ -533,7 +533,7 @@ function yieldFor(pw, ph, sw, sh, k) {
   }
   return best;
 }
-const PRESETS = [[8, 12], [8, 12.125], [9.375, 14.25], [10.6, 15.9], [11.75, 17.875]];
+const PRESETS = [[8, 12], [8, 12.125], [9.375, 14.25], [10.5, 15.75], [11.75, 17.875]];
 function drawYield() {
   if (!W) return;
   const sw = +$("kSW").value, sh = +$("kSH").value, k = +$("kK").value || 0;
