@@ -1,6 +1,6 @@
 # The Mattson Movie Poster Wall Builder
 
-Planner for a basement movie poster wall: search movies (TMDB), tap to hang, release-date order by default, drag to rearrange, poster size presets that auto-fit the measured wall, sheet-yield math, and a printable install plan.
+Planner for a basement movie poster wall: search movies (TMDB), tap to hang, release-date order by default, drag to rearrange, poster size presets (including a 10.6 × 15.9 in 2:3 large size) that auto-fit the measured wall, sheet-yield math, and a printable install plan.
 
 Live: https://the80swall.github.io/wade-wall/
 

@@ -180,7 +180,8 @@ main.layout{padding-top:8px;gap:20px}
           <option value="8x12">8 × 12 in</option>
           <option value="8x12.125">8 × 12⅛ in (compact)</option>
           <option value="9.375x14.25">9⅜ × 14¼ in (mid)</option>
-          <option value="11.75x17.875">11¾ × 17⅞ in (large)</option>
+          <option value="10.6x15.9">10.6 × 15.9 in (large, 2:3)</option>
+          <option value="11.75x17.875">11¾ × 17⅞ in (extra large)</option>
           <option value="custom">Custom…</option>
         </select></label>
       <div class="row" id="customRow" hidden style="margin-bottom:10px">
@@ -265,6 +266,8 @@ const frame = () => {
   return { gw, gh, ow, oh, ox: (ow - gw) / 2, oy: (oh - gh) / 2, walled: !!(W.wall_w && W.wall_h) };
 };
 const ft = n => inch(n).replace(/ \(.*/, "");
+// poster sizes: eighths read as fractions, anything else (10.6 × 15.9) as exact decimals
+const psz = n => Number.isInteger(n * 8) ? ft(n) : +(+n).toFixed(3) + " in";
 const slotXY = i => { const r = Math.floor(i / W.cols), c = i % W.cols; return { r, c, x: c * (+W.poster_w + +W.gap), y: r * (+W.poster_h + +W.gap) }; };
 const byDate = (a, b) => (a.release_date || "9999").localeCompare(b.release_date || "9999") || a.title.localeCompare(b.title);
 
@@ -344,7 +347,7 @@ let rzT; addEventListener("resize", () => { clearTimeout(rzT); rzT = setTimeout(
 
 function draw(highlight) {
   const F = frame(), gw = F.gw, gh = F.gh;
-  $("dims").innerHTML = `<span><b>${W.cols} across × ${W.rows} high</b> · ${N()} posters</span><span>Each poster <b>${ft(W.poster_w)} × ${ft(W.poster_h)}</b>, ${ft(W.gap)} gaps</span><span>Poster grid <b>${inch(gw)}</b> wide × <b>${inch(gh)}</b> tall</span>` +
+  $("dims").innerHTML = `<span><b>${W.cols} across × ${W.rows} high</b> · ${N()} posters</span><span>Each poster <b>${psz(W.poster_w)} × ${psz(W.poster_h)}</b>, ${ft(W.gap)} gaps</span><span>Poster grid <b>${inch(gw)}</b> wide × <b>${inch(gh)}</b> tall</span>` +
     (F.walled ? `<span>Wall <b>${inch(W.wall_w)}</b> × <b>${inch(W.wall_h)}</b>, margins ${ft(F.ox)} each side, ${ft(F.oy)} top and bottom</span>` : `<span>Wall size not entered yet</span>`);
   $("rulerTop").textContent = (F.walled ? "Wall " : "Grid ") + inch(F.ow); $("rulerSide").textContent = (F.walled ? "Wall " : "Grid ") + inch(F.oh);
   const wall = $("wall");
@@ -530,7 +533,7 @@ function yieldFor(pw, ph, sw, sh, k) {
   }
   return best;
 }
-const PRESETS = [[8, 12], [8, 12.125], [9.375, 14.25], [11.75, 17.875]];
+const PRESETS = [[8, 12], [8, 12.125], [9.375, 14.25], [10.6, 15.9], [11.75, 17.875]];
 function drawYield() {
   if (!W) return;
   const sw = +$("kSW").value, sh = +$("kSH").value, k = +$("kK").value || 0;
@@ -541,7 +544,7 @@ function drawYield() {
     const per = yieldFor(a, b, sw, sh, k);
     const n = ww && wh ? Math.max(0, Math.floor((ww - 2 * mar + W.gap) / (a + W.gap))) * Math.max(0, Math.floor((wh - 2 * mar + W.gap) / (b + W.gap))) : (a === W.poster_w && b === W.poster_h ? N() : null);
     const cur = a === W.poster_w && b === W.poster_h;
-    h += `<tr${cur ? ' style="color:var(--gold)"' : ""}><td>${ft(a)} × ${ft(b)}</td><td>${per}</td><td>${n ?? "?"}</td><td>${n && per ? Math.ceil(n / per) : "?"}</td></tr>`;
+    h += `<tr${cur ? ' style="color:var(--gold)"' : ""}><td>${psz(a)} × ${psz(b)}</td><td>${per}</td><td>${n ?? "?"}</td><td>${n && per ? Math.ceil(n / per) : "?"}</td></tr>`;
   });
   $("yield").innerHTML = h + `</table><p class="small" style="margin:6px 0 0">Straight saw cuts with ${k} in kerf, mixing upright and rotated pieces for the best count. "On wall" uses the wall size once it's entered.</p>`;
 }
