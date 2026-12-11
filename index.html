@@ -125,7 +125,7 @@ main.layout{padding-top:8px;gap:20px}
 /* review mode: badges only show when Review is on */
 .t .bdg{display:none;position:absolute;top:4%;right:5%;width:clamp(14px,22%,28px);aspect-ratio:1;border-radius:50%;align-items:center;justify-content:center;font:700 clamp(9px,1.1vw,15px)/1 Inter,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.7);pointer-events:none}
 .review .t .bdg,#deck .t .bdg{display:flex}
-.bdg.locked{background:#3fae5a;color:#fff}.bdg.questionable{background:var(--gold);color:#1b1404}.bdg.needed{background:#3b82f6;color:#fff}
+.bdg.locked{background:#3fae5a;color:#fff}.bdg.dl{background:#1f6b35;color:#fff;box-shadow:0 0 0 2px #7fd493,0 1px 4px rgba(0,0,0,.7)}.bdg.questionable{background:var(--gold);color:#1b1404}.bdg.needed{background:#3b82f6;color:#fff}
 .counts{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 12px}
 .counts b{font-weight:600}.counts .c-locked{color:#7fd493}.counts .c-q{color:var(--gold)}.counts .c-need{color:#8ab4ff}
 .stline{margin:4px 0 0;font-size:14px}.stline b{color:var(--gold)}
@@ -137,9 +137,17 @@ main.layout{padding-top:8px;gap:20px}
 #opts button.cur{border-color:var(--gold)}
 #opts img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block}
 #opts span{display:block;font:600 12px Inter,sans-serif;padding:3px 5px}
-#opts .low{color:#ff9a9a}
+#opts .low{color:#ff9a9a}#opts .ok{color:var(--gold)}
+.pq{margin:8px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;line-height:1.4}.pq b{font-weight:600}
+.pq.good{border-color:#2f6b3d}.pq.good b{color:#7fd493}.pq.okay{border-color:#6e5a1f}.pq.okay b{color:var(--gold)}.pq.bad{border-color:#7a2a2d}.pq.bad b{color:#ff9a9a}
+.pq .warn{display:block;color:#ff9a9a;margin-top:2px}
 #needList{columns:220px;column-gap:24px;font-size:14px;margin:0;padding-left:18px}
-@media print{.t .bdg{display:none!important}#needBand{display:none!important}}
+/* print res mode: check / ! / x in the top-left corner */
+.t .prb{display:none;position:absolute;top:4%;left:5%;width:clamp(14px,22%,28px);aspect-ratio:1;border-radius:50%;align-items:center;justify-content:center;font:700 clamp(9px,1.1vw,15px)/1 Inter,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.7);pointer-events:none;background:#555;color:#fff}
+.printres .t .prb{display:flex}
+.prb.good{background:#3fae5a}.prb.okay{background:var(--gold);color:#1b1404}.prb.bad{background:var(--red)}
+.counts .c-bad{color:#ff9a9a}
+@media print{.t .bdg,.t .prb{display:none!important}#needBand{display:none!important}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -161,7 +169,9 @@ main.layout{padding-top:8px;gap:20px}
         <button class="btn sm" id="fitBtn" type="button">Fit screen</button>
         <button class="btn sm" id="fitWBtn" type="button">Fit width</button>
         <button class="btn sm" id="revBtn" type="button" aria-pressed="false" title="Show which posters are locked, questionable or still to download">Review</button>
+        <button class="btn sm" id="presBtn" type="button" aria-pressed="false" title="Check each poster's resolution for the 10.5 x 15.75 in print">Print res</button>
         <div class="counts" id="counts" style="flex-basis:100%"></div>
+        <div class="counts" id="presCounts" style="flex-basis:100%" hidden></div>
       </div>
       <div id="stageScroll"><div id="stageInner">
       <div id="rulerTop"></div>
@@ -254,6 +264,7 @@ const yr = d => d ? String(d).slice(0, 4) : "";
 
 // ---- who am I: ?w=slug&k=editkey ----
 const params = new URLSearchParams(location.search);
+const NATE = params.get("cut") === "1"; // Nate-only tools (cutting card, download lock toggle)
 const SLUG = (params.get("w") || "wade").toLowerCase().replace(/[^a-z0-9-]/g, "");
 const KEYSTORE = "ww-key-" + SLUG;
 let KEY = null;
@@ -315,9 +326,10 @@ const pathOf = p => p.print_path || p.poster_path;
 const STATUS = { review: "To review", locked: "Locked in", questionable: "Questionable", needed: "Still to download" };
 const BADGE = { locked: "✓", questionable: "?", needed: "↓" };
 function tileInner(p, sz = "w342") {
-  const b = BADGE[p.status] ? `<span class="bdg ${p.status}" aria-label="${STATUS[p.status]}">${BADGE[p.status]}</span>` : "";
+  const b = p.downloaded_path ? `<span class="bdg dl" aria-label="Downloaded for printing">D</span>`
+    : BADGE[p.status] ? `<span class="bdg ${p.status}" aria-label="${STATUS[p.status]}">${BADGE[p.status]}</span>` : "";
   return (pathOf(p) ? `<img src="${IMG}${sz}${esc(pathOf(p))}" alt="${esc(p.title)} (${yr(p.release_date)})" loading="lazy" draggable="false">`
-    : `<span class="nm">${esc(p.title)}<br>${yr(p.release_date)}</span>`) + b;
+    : `<span class="nm">${esc(p.title)}<br>${yr(p.release_date)}</span>`) + b + (pathOf(p) ? `<span class="prb" data-path="${esc(pathOf(p))}">…</span>` : "");
 }
 
 let IMGSZ = "w342";
@@ -369,6 +381,8 @@ setWide(VIEW.wide);
 function setReview(on) { VIEW.review = on; $("wall").classList.toggle("review", on); $("revBtn").classList.toggle("on", on); $("revBtn").setAttribute("aria-pressed", String(on)); }
 $("revBtn").addEventListener("click", () => { setReview(!VIEW.review); saveView(); });
 setReview(!!VIEW.review);
+function setPres(on) { VIEW.pres = on; $("wall").classList.toggle("printres", on); $("presBtn").classList.toggle("on", on); $("presBtn").setAttribute("aria-pressed", String(on)); $("presCounts").hidden = !on; if (on) fillPres(); }
+$("presBtn").addEventListener("click", () => { setPres(!VIEW.pres); saveView(); });
 let rzT; addEventListener("resize", () => { clearTimeout(rzT); rzT = setTimeout(sizeWall, 80); });
 
 function draw(highlight) {
@@ -396,7 +410,8 @@ function draw(highlight) {
   const filled = slots.filter(Boolean).length;
   $("status").textContent = `${filled} of ${N()} spots filled` + (deck.length ? `, ${deck.length} on deck` : "") + `. ` + (W.auto_sort ? "Sorted by release date." : "Custom order.");
   const cnt = s => P.filter(p => p.status === s).length;
-  $("counts").innerHTML = `<span class="c-locked"><b>${cnt("locked")}</b> locked</span><span><b>${cnt("review")}</b> to review</span><span class="c-q"><b>${cnt("questionable")}</b> questionable</span><span class="c-need"><b>${cnt("needed")}</b> still to download</span>`;
+  $("counts").innerHTML = `<span class="c-locked"><b>${cnt("locked")}</b> locked</span><span><b>${cnt("review")}</b> to review</span><span class="c-q"><b>${cnt("questionable")}</b> questionable</span><span class="c-need"><b>${cnt("needed")}</b> still to download</span><span class="c-locked"><b>${P.filter(p => p.downloaded_path).length}</b> downloaded (D, art locked)</span>`;
+  if (VIEW.pres) fillPres();
   const need = P.filter(p => p.status === "needed").sort(byDate);
   $("needList").innerHTML = need.length ? need.map(p => `<li><a href="#" data-pid="${p.id}">${esc(p.title)}</a> <span class="small">${yr(p.release_date)}</span></li>`).join("") : '<li class="small" style="list-style:none">Nothing left to download.</li>';
   $("cap").textContent = EDIT ? "Tap a poster for details or to remove it. Drag a poster onto another spot to swap them." : "Tap a poster for details.";
@@ -648,6 +663,53 @@ async function copy(txt) { try { await navigator.clipboard.writeText(txt); $("cp
 $("cpEdit").addEventListener("click", () => copy(base + (base.includes("?") ? "&" : "?") + "k=" + KEY));
 $("cpView").addEventListener("click", () => copy(base));
 
+// ---- print quality (fixed print size 10.5 x 15.75 in, 2:3) ----
+// good: 2000x3000+ (~190 dpi). acceptable: 1000x1500 up to that. below: look for a better option.
+const PRINT_W = 10.5, PRINT_H = 15.75, GOOD_DPI = 2000 / PRINT_W, OK_DPI = 1000 / PRINT_W;
+const pxCache = new Map(); // poster path -> Promise<{w,h}>
+function measure(path) {
+  if (!pxCache.has(path)) pxCache.set(path, new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res({ w: im.naturalWidth, h: im.naturalHeight });
+    im.onerror = () => { pxCache.delete(path); rej(new Error("load failed")); };
+    im.src = IMG + "original" + path; // full size, only for measuring
+  }));
+  return pxCache.get(path);
+}
+function printTier(w, h) {
+  // image fills the 2:3 print (extra trimmed), so the short side sets the dpi
+  const dpi = Math.min(w / PRINT_W, h / PRINT_H);
+  return { dpi, tier: dpi >= GOOD_DPI - 0.01 ? "good" : dpi >= OK_DPI - 0.01 ? "okay" : "bad" };
+}
+function printCheckHtml(w, h) {
+  const { dpi, tier } = printTier(w, h);
+  const label = { good: "Good", okay: "Acceptable", bad: "Look for a better option" }[tier];
+  const r = w / h, want = PRINT_W / PRINT_H, off = Math.abs(r / want - 1);
+  let warn = "";
+  if (off > 0.04) {
+    const trim = Math.round((1 - Math.min(r, want) / Math.max(r, want)) * 100);
+    warn = `<span class="warn">Not 2:3 (this one is 2:${(2 / r).toFixed(2)}). About ${trim}% gets trimmed off the ${r > want ? "sides" : "top and bottom"} to fit.</span>`;
+  }
+  return `<div class="pq ${tier}">Print check: <b>${label}</b><br>${w} × ${h} px, about ${Math.round(dpi)} dpi at 10.5 × 15.75 in${warn}</div>`;
+}
+
+// fill the wall's print res badges (measures each full-size image once, cached)
+let presRun = 0;
+async function fillPres() {
+  const run = ++presRun, mark = { good: "✓", okay: "!", bad: "✗" }, name = { good: "Good", okay: "Acceptable", bad: "Look for a better option" };
+  const tally = { good: 0, okay: 0, bad: 0 }, badges = [...$("wall").querySelectorAll(".prb")];
+  $("presCounts").textContent = "Measuring full-size images…";
+  await Promise.all(badges.map(async el => {
+    try {
+      const { w, h } = await measure(el.dataset.path), { dpi, tier } = printTier(w, h);
+      tally[tier]++; el.className = "prb " + tier; el.textContent = mark[tier];
+      el.parentElement.title = el.parentElement.title.replace(/ \| .*$/, "") + ` | ${w} × ${h} px, ${Math.round(dpi)} dpi, ${name[tier]}`;
+    } catch (e) { el.textContent = "?"; }
+  }));
+  if (run !== presRun) return;
+  $("presCounts").innerHTML = `<span class="c-locked"><b>${tally.good}</b> good</span><span class="c-q"><b>${tally.okay}</b> acceptable</span><span class="c-bad"><b>${tally.bad}</b> look for better</span><span>at 10.5 × 15.75 in. ✓ 2000 × 3000+, ! 1000 × 1500+, ✗ below</span>`;
+}
+
 // ---- details sheet ----
 const cache = new Map();
 const money = n => n >= 1e9 ? "$" + (n / 1e9).toFixed(1) + "B" : "$" + Math.round(n / 1e6) + "M";
@@ -665,12 +727,15 @@ async function openCard(pid) {
   }
   const si = slots.indexOf(p), where = si >= 0 ? (() => { const { r, c, x, y } = slotXY(si), F = frame(); return `Spot ${si + 1}: row ${r + 1}, column ${c + 1} (${ft(x + F.ox)} from left, ${ft(y + F.oy)} from top)`; })() : "On deck";
   const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
-  const pp = pathOf(p);
+  const pp = pathOf(p), dl = !!p.downloaded_path;
   box.innerHTML = `<div class="sg">${pp ? `<img src="${IMG}w342${esc(pp)}" alt="${esc(p.title)} poster">` : "<div></div>"}<div>
     <h3>${esc(p.title)} <span style="color:var(--mute)">${yr(p.release_date)}</span></h3>
     ${d.tagline ? `<p class="tagline">${esc(d.tagline)}</p>` : ""}
-    <p class="stline">Poster status: <b>${STATUS[p.status] || p.status}</b>${p.status === "needed" ? " (showing TMDB's default poster)" : ""}</p>
-    ${EDIT ? `<div class="act">
+    <p class="stline">Poster status: <b>${STATUS[p.status] || p.status}</b>${p.status === "needed" ? " (showing TMDB's default poster)" : ""}${dl ? ", downloaded for printing" : ""}</p>
+    ${pp ? `<div class="pq" id="pq">Print check: measuring the full-size image…</div>` : ""}
+    ${EDIT && dl ? `<p class="small" style="margin:6px 0 0">Nate already downloaded this art for printing, so it's locked. Ask Nate if it needs to change.</p>` : ""}
+    ${EDIT && NATE ? `<div class="act"><button class="btn" id="dlBtn" type="button">${dl ? "Unlock (not downloaded)" : "Mark downloaded"}</button></div>` : ""}
+    ${EDIT && !dl ? `<div class="act">
       <button class="btn lock${p.status === "locked" ? " on" : ""}" data-st="locked" type="button">${p.status === "locked" ? "Locked in ✓" : "Lock it in"}</button>
       <button class="btn q${p.status === "questionable" ? " on" : ""}" data-st="questionable" type="button">Questionable</button>
       <button class="btn" id="optBtn" type="button">See other options</button>
@@ -679,9 +744,16 @@ async function openCard(pid) {
     <dl>${row("On the wall", esc(where))}${row("Added by", esc(p.added_by || ""))}${row("Directed by", esc((d.directors || []).join(", ")))}${row("Starring", esc((d.cast || []).join(", ")))}${row("Released", esc(p.release_date || ""))}${row("Runtime", d.runtime ? Math.floor(d.runtime / 60) + "h " + d.runtime % 60 + "m" : "")}${row("Box office", d.revenue ? money(d.revenue) : "")}</dl>
     <div class="row">${d.imdb_id ? `<a class="imdb" href="https://www.imdb.com/title/${esc(d.imdb_id)}/" target="_blank" rel="noopener">IMDb</a>` : ""}
     ${pp ? `<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)" href="${IMG}original${esc(pp)}" target="_blank" rel="noopener">Full-size image</a>` : ""}
-    ${EDIT ? `<button class="btn del" id="rm" type="button">Remove from wall</button>` : ""}</div></div></div>
+    ${EDIT && !dl ? `<button class="btn del" id="rm" type="button">Remove from wall</button>` : ""}</div></div></div>
     <div id="optWrap"></div>`;
+  const pqEl = $("pq"); // keep this card's element so a slow load can't write into a newer card
+  if (pqEl) measure(pp).then(({ w, h }) => { if (pqEl.isConnected) pqEl.outerHTML = printCheckHtml(w, h); })
+    .catch(() => { if (pqEl.isConnected) pqEl.textContent = "Print check: couldn't load the full-size image."; });
   if (!EDIT) return;
+  if ($("dlBtn")) $("dlBtn").onclick = async () => {
+    try { await rpc("ww_set_downloaded", { p_id: p.id, p_on: !dl }); await load(); openCard(p.id); } catch (err) { $("dlBtn").textContent = err.message; }
+  };
+  if (dl) return;
   const msg = t => { const m = $("actMsg"); if (m) m.textContent = t; };
   box.querySelectorAll("[data-st]").forEach(b => b.onclick = async () => {
     const st = p.status === b.dataset.st ? "review" : b.dataset.st; // tap again to undo
@@ -712,8 +784,8 @@ async function showOptions(p) {
     list = r.data; optCache.set(p.tmdb_id, list);
   }
   const cur = pathOf(p);
-  wrap.innerHTML = `<h2 style="margin-top:18px">Other options</h2><p class="small" style="margin:-6px 0 0">${list.length} English posters, biggest first. Look for the one with the credits block at the bottom. Red = under 1500 wide. Tap one to use it.</p>
-    <div id="opts">${list.map((o, i) => `<button type="button" data-i="${i}" class="${o.path === cur ? "cur" : ""}"><img src="${IMG}w185${esc(o.path)}" alt="" loading="lazy"><span class="${o.w < 1500 ? "low" : ""}">${o.w}×${o.h}${o.path === cur ? " · current" : o.path === p.alt_path ? " · alt" : ""}</span></button>`).join("")}</div>`;
+  wrap.innerHTML = `<h2 style="margin-top:18px">Other options</h2><p class="small" style="margin:-6px 0 0">${list.length} English posters, biggest first. Look for the one with the credits block at the bottom. Gold = acceptable (under 2000 × 3000), red = look for better (under 1000 × 1500). Tap one to use it.</p>
+    <div id="opts">${list.map((o, i) => `<button type="button" data-i="${i}" class="${o.path === cur ? "cur" : ""}"><img src="${IMG}w185${esc(o.path)}" alt="" loading="lazy"><span class="${{ good: "", okay: "ok", bad: "low" }[printTier(o.w, o.h).tier]}">${o.w}×${o.h}${o.path === cur ? " · current" : o.path === p.alt_path ? " · alt" : ""}</span></button>`).join("")}</div>`;
   $("opts").onclick = async e => {
     const b = e.target.closest("button[data-i]"); if (!b) return;
     const o = list[+b.dataset.i]; if (o.path === cur) return;
@@ -733,6 +805,7 @@ async function showOptions(p) {
   $("mode").textContent = EDIT ? "Edit mode" : "View only";
   $("mode").classList.toggle("edit", EDIT);
   ["addCard", "setCard", "shareCard"].forEach(id => $(id).hidden = !EDIT);
+  setPres(!!VIEW.pres);
   await load();
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !drag) load(); });
 })();
