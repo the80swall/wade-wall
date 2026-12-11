@@ -125,7 +125,7 @@ main.layout{padding-top:8px;gap:20px}
 /* review mode: badges only show when Review is on */
 .t .bdg{display:none;position:absolute;top:4%;right:5%;width:clamp(14px,22%,28px);aspect-ratio:1;border-radius:50%;align-items:center;justify-content:center;font:700 clamp(9px,1.1vw,15px)/1 Inter,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.7);pointer-events:none}
 .review .t .bdg,#deck .t .bdg{display:flex}
-.bdg.locked{background:#3fae5a;color:#fff}.bdg.questionable{background:var(--gold);color:#1b1404}.bdg.needed{background:#3b82f6;color:#fff}
+.bdg.locked{background:#3fae5a;color:#fff}.bdg.dl{background:#1f6b35;color:#fff;box-shadow:0 0 0 2px #7fd493,0 1px 4px rgba(0,0,0,.7)}.bdg.questionable{background:var(--gold);color:#1b1404}.bdg.needed{background:#3b82f6;color:#fff}
 .counts{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 12px}
 .counts b{font-weight:600}.counts .c-locked{color:#7fd493}.counts .c-q{color:var(--gold)}.counts .c-need{color:#8ab4ff}
 .stline{margin:4px 0 0;font-size:14px}.stline b{color:var(--gold)}
@@ -264,6 +264,7 @@ const yr = d => d ? String(d).slice(0, 4) : "";
 
 // ---- who am I: ?w=slug&k=editkey ----
 const params = new URLSearchParams(location.search);
+const NATE = params.get("cut") === "1"; // Nate-only tools (cutting card, download lock toggle)
 const SLUG = (params.get("w") || "wade").toLowerCase().replace(/[^a-z0-9-]/g, "");
 const KEYSTORE = "ww-key-" + SLUG;
 let KEY = null;
@@ -325,7 +326,8 @@ const pathOf = p => p.print_path || p.poster_path;
 const STATUS = { review: "To review", locked: "Locked in", questionable: "Questionable", needed: "Still to download" };
 const BADGE = { locked: "✓", questionable: "?", needed: "↓" };
 function tileInner(p, sz = "w342") {
-  const b = BADGE[p.status] ? `<span class="bdg ${p.status}" aria-label="${STATUS[p.status]}">${BADGE[p.status]}</span>` : "";
+  const b = p.downloaded_path ? `<span class="bdg dl" aria-label="Downloaded for printing">D</span>`
+    : BADGE[p.status] ? `<span class="bdg ${p.status}" aria-label="${STATUS[p.status]}">${BADGE[p.status]}</span>` : "";
   return (pathOf(p) ? `<img src="${IMG}${sz}${esc(pathOf(p))}" alt="${esc(p.title)} (${yr(p.release_date)})" loading="lazy" draggable="false">`
     : `<span class="nm">${esc(p.title)}<br>${yr(p.release_date)}</span>`) + b + (pathOf(p) ? `<span class="prb" data-path="${esc(pathOf(p))}">…</span>` : "");
 }
@@ -408,7 +410,7 @@ function draw(highlight) {
   const filled = slots.filter(Boolean).length;
   $("status").textContent = `${filled} of ${N()} spots filled` + (deck.length ? `, ${deck.length} on deck` : "") + `. ` + (W.auto_sort ? "Sorted by release date." : "Custom order.");
   const cnt = s => P.filter(p => p.status === s).length;
-  $("counts").innerHTML = `<span class="c-locked"><b>${cnt("locked")}</b> locked</span><span><b>${cnt("review")}</b> to review</span><span class="c-q"><b>${cnt("questionable")}</b> questionable</span><span class="c-need"><b>${cnt("needed")}</b> still to download</span>`;
+  $("counts").innerHTML = `<span class="c-locked"><b>${cnt("locked")}</b> locked</span><span><b>${cnt("review")}</b> to review</span><span class="c-q"><b>${cnt("questionable")}</b> questionable</span><span class="c-need"><b>${cnt("needed")}</b> still to download</span><span class="c-locked"><b>${P.filter(p => p.downloaded_path).length}</b> downloaded (D, art locked)</span>`;
   if (VIEW.pres) fillPres();
   const need = P.filter(p => p.status === "needed").sort(byDate);
   $("needList").innerHTML = need.length ? need.map(p => `<li><a href="#" data-pid="${p.id}">${esc(p.title)}</a> <span class="small">${yr(p.release_date)}</span></li>`).join("") : '<li class="small" style="list-style:none">Nothing left to download.</li>';
@@ -725,13 +727,15 @@ async function openCard(pid) {
   }
   const si = slots.indexOf(p), where = si >= 0 ? (() => { const { r, c, x, y } = slotXY(si), F = frame(); return `Spot ${si + 1}: row ${r + 1}, column ${c + 1} (${ft(x + F.ox)} from left, ${ft(y + F.oy)} from top)`; })() : "On deck";
   const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
-  const pp = pathOf(p);
+  const pp = pathOf(p), dl = !!p.downloaded_path;
   box.innerHTML = `<div class="sg">${pp ? `<img src="${IMG}w342${esc(pp)}" alt="${esc(p.title)} poster">` : "<div></div>"}<div>
     <h3>${esc(p.title)} <span style="color:var(--mute)">${yr(p.release_date)}</span></h3>
     ${d.tagline ? `<p class="tagline">${esc(d.tagline)}</p>` : ""}
-    <p class="stline">Poster status: <b>${STATUS[p.status] || p.status}</b>${p.status === "needed" ? " (showing TMDB's default poster)" : ""}</p>
+    <p class="stline">Poster status: <b>${STATUS[p.status] || p.status}</b>${p.status === "needed" ? " (showing TMDB's default poster)" : ""}${dl ? ", downloaded for printing" : ""}</p>
     ${pp ? `<div class="pq" id="pq">Print check: measuring the full-size image…</div>` : ""}
-    ${EDIT ? `<div class="act">
+    ${EDIT && dl ? `<p class="small" style="margin:6px 0 0">Nate already downloaded this art for printing, so it's locked. Ask Nate if it needs to change.</p>` : ""}
+    ${EDIT && NATE ? `<div class="act"><button class="btn" id="dlBtn" type="button">${dl ? "Unlock (not downloaded)" : "Mark downloaded"}</button></div>` : ""}
+    ${EDIT && !dl ? `<div class="act">
       <button class="btn lock${p.status === "locked" ? " on" : ""}" data-st="locked" type="button">${p.status === "locked" ? "Locked in ✓" : "Lock it in"}</button>
       <button class="btn q${p.status === "questionable" ? " on" : ""}" data-st="questionable" type="button">Questionable</button>
       <button class="btn" id="optBtn" type="button">See other options</button>
@@ -740,12 +744,16 @@ async function openCard(pid) {
     <dl>${row("On the wall", esc(where))}${row("Added by", esc(p.added_by || ""))}${row("Directed by", esc((d.directors || []).join(", ")))}${row("Starring", esc((d.cast || []).join(", ")))}${row("Released", esc(p.release_date || ""))}${row("Runtime", d.runtime ? Math.floor(d.runtime / 60) + "h " + d.runtime % 60 + "m" : "")}${row("Box office", d.revenue ? money(d.revenue) : "")}</dl>
     <div class="row">${d.imdb_id ? `<a class="imdb" href="https://www.imdb.com/title/${esc(d.imdb_id)}/" target="_blank" rel="noopener">IMDb</a>` : ""}
     ${pp ? `<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)" href="${IMG}original${esc(pp)}" target="_blank" rel="noopener">Full-size image</a>` : ""}
-    ${EDIT ? `<button class="btn del" id="rm" type="button">Remove from wall</button>` : ""}</div></div></div>
+    ${EDIT && !dl ? `<button class="btn del" id="rm" type="button">Remove from wall</button>` : ""}</div></div></div>
     <div id="optWrap"></div>`;
   const pqEl = $("pq"); // keep this card's element so a slow load can't write into a newer card
   if (pqEl) measure(pp).then(({ w, h }) => { if (pqEl.isConnected) pqEl.outerHTML = printCheckHtml(w, h); })
     .catch(() => { if (pqEl.isConnected) pqEl.textContent = "Print check: couldn't load the full-size image."; });
   if (!EDIT) return;
+  if ($("dlBtn")) $("dlBtn").onclick = async () => {
+    try { await rpc("ww_set_downloaded", { p_id: p.id, p_on: !dl }); await load(); openCard(p.id); } catch (err) { $("dlBtn").textContent = err.message; }
+  };
+  if (dl) return;
   const msg = t => { const m = $("actMsg"); if (m) m.textContent = t; };
   box.querySelectorAll("[data-st]").forEach(b => b.onclick = async () => {
     const st = p.status === b.dataset.st ? "review" : b.dataset.st; // tap again to undo

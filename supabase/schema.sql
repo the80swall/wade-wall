@@ -172,3 +172,58 @@ begin
 end $$;
 revoke execute on function public.ww_set_status(text,text,bigint,text), public.ww_set_print(text,text,bigint,text) from public;
 grant execute on function public.ww_set_status(text,text,bigint,text), public.ww_set_print(text,text,bigint,text) to anon, authenticated;
+
+-- 2026-12-11: download lock. downloaded_path = the art Nate downloaded to print. While it is set,
+-- the poster's art, status and removal are locked (moving it on the wall is still fine).
+-- Only the ?cut=1 view (Nate) shows the Downloaded toggle.
+alter table public.ww_posters add column if not exists downloaded_path text;
+create or replace function public.ww_locked_check(p_wall bigint, p_id bigint)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from public.ww_posters where id = p_id and wall_id = p_wall and downloaded_path is not null) then
+    raise exception 'Already downloaded for printing. Ask Nate to unlock it.';
+  end if;
+end $$;
+revoke execute on function public.ww_locked_check(bigint, bigint) from public, anon, authenticated;
+create or replace function public.ww_set_status(p_slug text, p_key text, p_id bigint, p_status text)
+returns void language plpgsql security definer set search_path = public as $$
+declare w public.ww_walls;
+begin
+  w := public.ww_wall_for(p_slug, p_key);
+  perform public.ww_locked_check(w.id, p_id);
+  if p_status not in ('needed','review','locked','questionable') then raise exception 'Bad status'; end if;
+  update public.ww_posters set status = p_status where id = p_id and wall_id = w.id;
+end $$;
+create or replace function public.ww_set_print(p_slug text, p_key text, p_id bigint, p_path text)
+returns void language plpgsql security definer set search_path = public as $$
+declare w public.ww_walls;
+begin
+  w := public.ww_wall_for(p_slug, p_key);
+  perform public.ww_locked_check(w.id, p_id);
+  if p_path !~ '^/[A-Za-z0-9]+\.(jpg|png)$' then raise exception 'Bad poster path'; end if;
+  update public.ww_posters
+     set alt_path = case when coalesce(print_path, poster_path) is distinct from p_path then coalesce(print_path, poster_path) else alt_path end,
+         print_path = p_path, status = 'review'
+   where id = p_id and wall_id = w.id;
+end $$;
+create or replace function public.ww_remove(p_slug text, p_key text, p_id bigint)
+returns void language plpgsql security definer set search_path = public as $$
+declare w public.ww_walls;
+begin
+  w := public.ww_wall_for(p_slug, p_key);
+  perform public.ww_locked_check(w.id, p_id);
+  delete from public.ww_posters where id = p_id and wall_id = w.id;
+end $$;
+-- p_on true: record the current art as downloaded (and lock the status in); false: unlock.
+create or replace function public.ww_set_downloaded(p_slug text, p_key text, p_id bigint, p_on boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare w public.ww_walls;
+begin
+  w := public.ww_wall_for(p_slug, p_key);
+  update public.ww_posters
+     set downloaded_path = case when p_on then coalesce(print_path, poster_path) end,
+         status = case when p_on then 'locked' else status end
+   where id = p_id and wall_id = w.id;
+end $$;
+revoke execute on function public.ww_set_downloaded(text,text,bigint,boolean) from public;
+grant execute on function public.ww_set_downloaded(text,text,bigint,boolean) to anon, authenticated;
