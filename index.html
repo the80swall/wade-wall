@@ -137,7 +137,10 @@ main.layout{padding-top:8px;gap:20px}
 #opts button.cur{border-color:var(--gold)}
 #opts img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block}
 #opts span{display:block;font:600 12px Inter,sans-serif;padding:3px 5px}
-#opts .low{color:#ff9a9a}
+#opts .low{color:#ff9a9a}#opts .ok{color:var(--gold)}
+.pq{margin:8px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;line-height:1.4}.pq b{font-weight:600}
+.pq.good{border-color:#2f6b3d}.pq.good b{color:#7fd493}.pq.okay{border-color:#6e5a1f}.pq.okay b{color:var(--gold)}.pq.bad{border-color:#7a2a2d}.pq.bad b{color:#ff9a9a}
+.pq .warn{display:block;color:#ff9a9a;margin-top:2px}
 #needList{columns:220px;column-gap:24px;font-size:14px;margin:0;padding-left:18px}
 @media print{.t .bdg{display:none!important}#needBand{display:none!important}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -648,6 +651,36 @@ async function copy(txt) { try { await navigator.clipboard.writeText(txt); $("cp
 $("cpEdit").addEventListener("click", () => copy(base + (base.includes("?") ? "&" : "?") + "k=" + KEY));
 $("cpView").addEventListener("click", () => copy(base));
 
+// ---- print quality (fixed print size 10.5 x 15.75 in, 2:3) ----
+// good: 2000x3000+ (~190 dpi). acceptable: 1000x1500 up to that. below: look for a better option.
+const PRINT_W = 10.5, PRINT_H = 15.75, GOOD_DPI = 2000 / PRINT_W, OK_DPI = 1000 / PRINT_W;
+const pxCache = new Map(); // poster path -> Promise<{w,h}>
+function measure(path) {
+  if (!pxCache.has(path)) pxCache.set(path, new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => res({ w: im.naturalWidth, h: im.naturalHeight });
+    im.onerror = () => { pxCache.delete(path); rej(new Error("load failed")); };
+    im.src = IMG + "original" + path; // full size, only for measuring
+  }));
+  return pxCache.get(path);
+}
+function printTier(w, h) {
+  // image fills the 2:3 print (extra trimmed), so the short side sets the dpi
+  const dpi = Math.min(w / PRINT_W, h / PRINT_H);
+  return { dpi, tier: dpi >= GOOD_DPI - 0.01 ? "good" : dpi >= OK_DPI - 0.01 ? "okay" : "bad" };
+}
+function printCheckHtml(w, h) {
+  const { dpi, tier } = printTier(w, h);
+  const label = { good: "Good", okay: "Acceptable", bad: "Look for a better option" }[tier];
+  const r = w / h, want = PRINT_W / PRINT_H, off = Math.abs(r / want - 1);
+  let warn = "";
+  if (off > 0.04) {
+    const trim = Math.round((1 - Math.min(r, want) / Math.max(r, want)) * 100);
+    warn = `<span class="warn">Not 2:3 (this one is 2:${(2 / r).toFixed(2)}). About ${trim}% gets trimmed off the ${r > want ? "sides" : "top and bottom"} to fit.</span>`;
+  }
+  return `<div class="pq ${tier}">Print check: <b>${label}</b><br>${w} × ${h} px, about ${Math.round(dpi)} dpi at 10.5 × 15.75 in${warn}</div>`;
+}
+
 // ---- details sheet ----
 const cache = new Map();
 const money = n => n >= 1e9 ? "$" + (n / 1e9).toFixed(1) + "B" : "$" + Math.round(n / 1e6) + "M";
@@ -670,6 +703,7 @@ async function openCard(pid) {
     <h3>${esc(p.title)} <span style="color:var(--mute)">${yr(p.release_date)}</span></h3>
     ${d.tagline ? `<p class="tagline">${esc(d.tagline)}</p>` : ""}
     <p class="stline">Poster status: <b>${STATUS[p.status] || p.status}</b>${p.status === "needed" ? " (showing TMDB's default poster)" : ""}</p>
+    ${pp ? `<div class="pq" id="pq">Print check: measuring the full-size image…</div>` : ""}
     ${EDIT ? `<div class="act">
       <button class="btn lock${p.status === "locked" ? " on" : ""}" data-st="locked" type="button">${p.status === "locked" ? "Locked in ✓" : "Lock it in"}</button>
       <button class="btn q${p.status === "questionable" ? " on" : ""}" data-st="questionable" type="button">Questionable</button>
@@ -681,6 +715,9 @@ async function openCard(pid) {
     ${pp ? `<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)" href="${IMG}original${esc(pp)}" target="_blank" rel="noopener">Full-size image</a>` : ""}
     ${EDIT ? `<button class="btn del" id="rm" type="button">Remove from wall</button>` : ""}</div></div></div>
     <div id="optWrap"></div>`;
+  const pqEl = $("pq"); // keep this card's element so a slow load can't write into a newer card
+  if (pqEl) measure(pp).then(({ w, h }) => { if (pqEl.isConnected) pqEl.outerHTML = printCheckHtml(w, h); })
+    .catch(() => { if (pqEl.isConnected) pqEl.textContent = "Print check: couldn't load the full-size image."; });
   if (!EDIT) return;
   const msg = t => { const m = $("actMsg"); if (m) m.textContent = t; };
   box.querySelectorAll("[data-st]").forEach(b => b.onclick = async () => {
@@ -712,8 +749,8 @@ async function showOptions(p) {
     list = r.data; optCache.set(p.tmdb_id, list);
   }
   const cur = pathOf(p);
-  wrap.innerHTML = `<h2 style="margin-top:18px">Other options</h2><p class="small" style="margin:-6px 0 0">${list.length} English posters, biggest first. Look for the one with the credits block at the bottom. Red = under 1500 wide. Tap one to use it.</p>
-    <div id="opts">${list.map((o, i) => `<button type="button" data-i="${i}" class="${o.path === cur ? "cur" : ""}"><img src="${IMG}w185${esc(o.path)}" alt="" loading="lazy"><span class="${o.w < 1500 ? "low" : ""}">${o.w}×${o.h}${o.path === cur ? " · current" : o.path === p.alt_path ? " · alt" : ""}</span></button>`).join("")}</div>`;
+  wrap.innerHTML = `<h2 style="margin-top:18px">Other options</h2><p class="small" style="margin:-6px 0 0">${list.length} English posters, biggest first. Look for the one with the credits block at the bottom. Gold = acceptable (under 2000 × 3000), red = look for better (under 1000 × 1500). Tap one to use it.</p>
+    <div id="opts">${list.map((o, i) => `<button type="button" data-i="${i}" class="${o.path === cur ? "cur" : ""}"><img src="${IMG}w185${esc(o.path)}" alt="" loading="lazy"><span class="${{ good: "", okay: "ok", bad: "low" }[printTier(o.w, o.h).tier]}">${o.w}×${o.h}${o.path === cur ? " · current" : o.path === p.alt_path ? " · alt" : ""}</span></button>`).join("")}</div>`;
   $("opts").onclick = async e => {
     const b = e.target.closest("button[data-i]"); if (!b) return;
     const o = list[+b.dataset.i]; if (o.path === cur) return;
