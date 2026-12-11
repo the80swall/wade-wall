@@ -178,8 +178,8 @@ main.layout{padding-top:8px;gap:20px}
       <h2>Wall setup</h2>
       <p class="small" style="margin:0 0 10px">Posters are <b style="color:var(--ink)">10½ × 15¾ in</b>, the acrylic cut size.</p>
       <div class="row">
-        <label>Wall W (in)<input id="sWW" type="number" min="12" max="1200" step="0.25" value="144"></label>
-        <label>Wall H (in)<input id="sWH" type="number" min="12" max="1200" step="0.25" value="96"></label>
+        <label>Wall W (in)<input id="sWW" type="number" min="12" max="1200" step="0.25" value="180"></label>
+        <label>Wall H (in)<input id="sWH" type="number" min="12" max="1200" step="0.25" value="108"></label>
       </div>
       <div class="row" style="margin-top:10px">
         <label>Gap (in)<input id="sGap" type="number" min="0" max="6" step="0.125" value="0.5"></label>
@@ -243,7 +243,7 @@ let W = null, P = [], slots = [], deck = [];
 const N = () => W.cols * W.rows;
 // Every poster is cut to this size (acrylic, cut tolerance +0.09/-0 in). The wall's stored size is ignored.
 const POSTER_W = 10.5, POSTER_H = 15.75, CUT_TOL = 0.09;
-const DEF_WALL_W = 144, DEF_WALL_H = 96;
+const DEF_WALL_W = 180, DEF_WALL_H = 108; // Wade's wall: 15 ft wide x 9 ft tall
 // Most posters that fit inside the borders, counted at the largest allowed piece so oversize cuts still clear them.
 const fitCount = (wall, border, size, gap) => Math.max(0, Math.floor((wall - 2 * border + gap) / (size + CUT_TOL + gap)));
 const inch = n => {
