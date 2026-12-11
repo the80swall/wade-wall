@@ -142,3 +142,33 @@ begin
 end $$;
 revoke execute on function public.ww_set_setup(text,text,int,int,numeric,numeric,numeric,numeric,numeric) from public;
 grant execute on function public.ww_set_setup(text,text,int,int,numeric,numeric,numeric,numeric,numeric) to anon, authenticated;
+
+-- 2026-12-11: poster review. print_path = the poster chosen to print (usually the official one-sheet);
+-- the wall shows print_path, falling back to TMDB's default poster_path. alt_path = the runner-up.
+-- status: needed (still to download, default for new adds), review, locked, questionable.
+alter table public.ww_posters
+  add column if not exists print_path text,
+  add column if not exists alt_path text,
+  add column if not exists status text not null default 'needed';
+alter table public.ww_posters add constraint ww_posters_status_chk check (status in ('needed','review','locked','questionable'));
+create or replace function public.ww_set_status(p_slug text, p_key text, p_id bigint, p_status text)
+returns void language plpgsql security definer set search_path = public as $$
+declare w public.ww_walls;
+begin
+  w := public.ww_wall_for(p_slug, p_key);
+  if p_status not in ('needed','review','locked','questionable') then raise exception 'Bad status'; end if;
+  update public.ww_posters set status = p_status where id = p_id and wall_id = w.id;
+end $$;
+create or replace function public.ww_set_print(p_slug text, p_key text, p_id bigint, p_path text)
+returns void language plpgsql security definer set search_path = public as $$
+declare w public.ww_walls;
+begin
+  w := public.ww_wall_for(p_slug, p_key);
+  if p_path !~ '^/[A-Za-z0-9]+\.(jpg|png)$' then raise exception 'Bad poster path'; end if;
+  update public.ww_posters
+     set alt_path = case when coalesce(print_path, poster_path) is distinct from p_path then coalesce(print_path, poster_path) else alt_path end,
+         print_path = p_path, status = 'review'
+   where id = p_id and wall_id = w.id;
+end $$;
+revoke execute on function public.ww_set_status(text,text,bigint,text), public.ww_set_print(text,text,bigint,text) from public;
+grant execute on function public.ww_set_status(text,text,bigint,text), public.ww_set_print(text,text,bigint,text) to anon, authenticated;

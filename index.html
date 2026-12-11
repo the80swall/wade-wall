@@ -122,6 +122,24 @@ main.layout{padding-top:8px;gap:20px}
 @media(min-width:901px){.layout.wide{grid-template-columns:minmax(0,1fr)}.layout.wide>.side{display:none}}
 @media(max-width:900px){#panelBtn{display:none}}
 @media print{#wallBar{display:none!important}#stageInner{width:auto}#wall{flex:1;width:auto!important}}
+/* review mode: badges only show when Review is on */
+.t .bdg{display:none;position:absolute;top:4%;right:5%;width:clamp(14px,22%,28px);aspect-ratio:1;border-radius:50%;align-items:center;justify-content:center;font:700 clamp(9px,1.1vw,15px)/1 Inter,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.7);pointer-events:none}
+.review .t .bdg,#deck .t .bdg{display:flex}
+.bdg.locked{background:#3fae5a;color:#fff}.bdg.questionable{background:var(--gold);color:#1b1404}.bdg.needed{background:#3b82f6;color:#fff}
+.counts{font-size:13px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 12px}
+.counts b{font-weight:600}.counts .c-locked{color:#7fd493}.counts .c-q{color:var(--gold)}.counts .c-need{color:#8ab4ff}
+.stline{margin:4px 0 0;font-size:14px}.stline b{color:var(--gold)}
+.act{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn.lock{border-color:#2f6e3d;color:#9fe0ae}.btn.lock.on{background:#2f6e3d;color:#fff}
+.btn.q{border-color:#6e5a1f;color:var(--gold)}.btn.q.on{background:#6e5a1f;color:#fff}
+#opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin-top:12px}
+#opts button{position:relative;padding:0;border:2px solid transparent;border-radius:4px;background:#24272d;overflow:hidden;text-align:left;color:var(--ink)}
+#opts button.cur{border-color:var(--gold)}
+#opts img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block}
+#opts span{display:block;font:600 12px Inter,sans-serif;padding:3px 5px}
+#opts .low{color:#ff9a9a}
+#needList{columns:220px;column-gap:24px;font-size:14px;margin:0;padding-left:18px}
+@media print{.t .bdg{display:none!important}#needBand{display:none!important}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -142,6 +160,8 @@ main.layout{padding-top:8px;gap:20px}
         <div class="zoom"><button class="btn sm" id="zOut" type="button" aria-label="Zoom out">−</button><input id="zoom" type="range" min="50" max="400" step="5" value="100" aria-label="Wall size"><button class="btn sm" id="zIn" type="button" aria-label="Zoom in">+</button><output id="zPct">100%</output></div>
         <button class="btn sm" id="fitBtn" type="button">Fit screen</button>
         <button class="btn sm" id="fitWBtn" type="button">Fit width</button>
+        <button class="btn sm" id="revBtn" type="button" aria-pressed="false" title="Show which posters are locked, questionable or still to download">Review</button>
+        <div class="counts" id="counts" style="flex-basis:100%"></div>
       </div>
       <div id="stageScroll"><div id="stageInner">
       <div id="rulerTop"></div>
@@ -157,6 +177,12 @@ main.layout{padding-top:8px;gap:20px}
       <h2>On deck</h2>
       <p class="small" style="margin:-6px 0 10px">Movies that don't have a spot yet. Drag one onto the wall, or drag a wall poster here to take it down.</p>
       <div id="deck"><span id="deckEmpty">Nothing waiting. Every movie has a spot.</span></div>
+    </div>
+    <div id="needBand" style="margin-top:26px">
+      <h2>Poster checklist</h2>
+      <p class="small" style="margin:-6px 0 10px">Blue arrow = still to download: these still show TMDB's default poster, so tap one and use <b>See other options</b> to choose the real one-sheet. Copy the links to feed the download script.</p>
+      <ol id="needList"></ol>
+      <div class="row" style="margin-top:10px"><button class="btn sm" id="cpNeed" type="button">Copy links: still to download</button><button class="btn sm" id="cpLocked" type="button">Copy links: locked</button><span class="small" id="cpListMsg"></span></div>
     </div>
     <div style="margin-top:30px">
       <h2>Install plan</h2>
@@ -283,9 +309,13 @@ function arrange() {
   }
 }
 
+const pathOf = p => p.print_path || p.poster_path;
+const STATUS = { review: "To review", locked: "Locked in", questionable: "Questionable", needed: "Still to download" };
+const BADGE = { locked: "✓", questionable: "?", needed: "↓" };
 function tileInner(p, sz = "w342") {
-  return p.poster_path ? `<img src="${IMG}${sz}${esc(p.poster_path)}" alt="${esc(p.title)} (${yr(p.release_date)})" loading="lazy" draggable="false">`
-    : `<span class="nm">${esc(p.title)}<br>${yr(p.release_date)}</span>`;
+  const b = BADGE[p.status] ? `<span class="bdg ${p.status}" aria-label="${STATUS[p.status]}">${BADGE[p.status]}</span>` : "";
+  return (pathOf(p) ? `<img src="${IMG}${sz}${esc(pathOf(p))}" alt="${esc(p.title)} (${yr(p.release_date)})" loading="lazy" draggable="false">`
+    : `<span class="nm">${esc(p.title)}<br>${yr(p.release_date)}</span>`) + b;
 }
 
 let IMGSZ = "w342";
@@ -334,6 +364,9 @@ function setWide(on) {
 }
 $("panelBtn").addEventListener("click", () => { setWide(!VIEW.wide); saveView(); sizeWall(); });
 setWide(VIEW.wide);
+function setReview(on) { VIEW.review = on; $("wall").classList.toggle("review", on); $("revBtn").classList.toggle("on", on); $("revBtn").setAttribute("aria-pressed", String(on)); }
+$("revBtn").addEventListener("click", () => { setReview(!VIEW.review); saveView(); });
+setReview(!!VIEW.review);
 let rzT; addEventListener("resize", () => { clearTimeout(rzT); rzT = setTimeout(sizeWall, 80); });
 
 function draw(highlight) {
@@ -360,6 +393,10 @@ function draw(highlight) {
   $("deck").innerHTML = deck.length ? deck.map(p => `<div class="t filled" data-deck="1" data-pid="${p.id}" title="${esc(p.title)} (${yr(p.release_date)})">${tileInner(p)}</div>`).join("") : `<span id="deckEmpty">Nothing waiting. Every movie has a spot.</span>`;
   const filled = slots.filter(Boolean).length;
   $("status").textContent = `${filled} of ${N()} spots filled` + (deck.length ? `, ${deck.length} on deck` : "") + `. ` + (W.auto_sort ? "Sorted by release date." : "Custom order.");
+  const cnt = s => P.filter(p => p.status === s).length;
+  $("counts").innerHTML = `<span class="c-locked"><b>${cnt("locked")}</b> locked</span><span><b>${cnt("review")}</b> to review</span><span class="c-q"><b>${cnt("questionable")}</b> questionable</span><span class="c-need"><b>${cnt("needed")}</b> still to download</span>`;
+  const need = P.filter(p => p.status === "needed").sort(byDate);
+  $("needList").innerHTML = need.length ? need.map(p => `<li><a href="#" data-pid="${p.id}">${esc(p.title)}</a> <span class="small">${yr(p.release_date)}</span></li>`).join("") : '<li class="small" style="list-style:none">Nothing left to download.</li>';
   $("cap").textContent = EDIT ? "Tap a poster for details or to remove it. Drag a poster onto another spot to swap them." : "Tap a poster for details.";
   $("tools").hidden = false;
   $("autoBtn").hidden = !EDIT || W.auto_sort;
@@ -540,6 +577,17 @@ function drawYield() {
 ["kSW","kSH","kK"].forEach(id => $(id).addEventListener("input", drawYield));
 if (params.get("cut") === "1") $("cutCard").hidden = false;
 
+// ---- poster checklist ----
+$("needList").addEventListener("click", e => { const a = e.target.closest("a[data-pid]"); if (!a) return; e.preventDefault(); openCard(+a.dataset.pid); });
+const linkLines = list => list.sort(byDate).map(p => `${p.title} (${yr(p.release_date)}) - ${IMG}original${pathOf(p)}`).join("\n");
+async function copyList(list, label) {
+  const txt = linkLines(list.filter(pathOf));
+  try { await navigator.clipboard.writeText(txt); $("cpListMsg").textContent = `Copied ${list.length} ${label} link${list.length === 1 ? "" : "s"}.`; }
+  catch (e) { $("cpListMsg").textContent = "Couldn't copy. Your browser blocked the clipboard."; }
+}
+$("cpNeed").addEventListener("click", () => copyList(P.filter(p => p.status === "needed"), "still-to-download"));
+$("cpLocked").addEventListener("click", () => copyList(P.filter(p => p.status === "locked"), "locked"));
+
 // ---- share ----
 const base = location.origin + location.pathname + (SLUG !== "wade" ? "?w=" + SLUG : "");
 async function copy(txt) { try { await navigator.clipboard.writeText(txt); $("cpMsg").textContent = "Copied: " + txt; } catch (e) { $("cpMsg").textContent = txt; } }
@@ -563,16 +611,61 @@ async function openCard(pid) {
   }
   const si = slots.indexOf(p), where = si >= 0 ? (() => { const { r, c, x, y } = slotXY(si), F = frame(); return `Spot ${si + 1}: row ${r + 1}, column ${c + 1} (${ft(x + F.ox)} from left, ${ft(y + F.oy)} from top)`; })() : "On deck";
   const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
-  box.innerHTML = `<div class="sg">${p.poster_path ? `<img src="${IMG}w342${esc(p.poster_path)}" alt="${esc(p.title)} poster">` : "<div></div>"}<div>
+  const pp = pathOf(p);
+  box.innerHTML = `<div class="sg">${pp ? `<img src="${IMG}w342${esc(pp)}" alt="${esc(p.title)} poster">` : "<div></div>"}<div>
     <h3>${esc(p.title)} <span style="color:var(--mute)">${yr(p.release_date)}</span></h3>
     ${d.tagline ? `<p class="tagline">${esc(d.tagline)}</p>` : ""}
+    <p class="stline">Poster status: <b>${STATUS[p.status] || p.status}</b>${p.status === "needed" ? " (showing TMDB's default poster)" : ""}</p>
+    ${EDIT ? `<div class="act">
+      <button class="btn lock${p.status === "locked" ? " on" : ""}" data-st="locked" type="button">${p.status === "locked" ? "Locked in ✓" : "Lock it in"}</button>
+      <button class="btn q${p.status === "questionable" ? " on" : ""}" data-st="questionable" type="button">Questionable</button>
+      <button class="btn" id="optBtn" type="button">See other options</button>
+      ${p.alt_path ? `<button class="btn" id="altBtn" type="button">Use the alternate</button>` : ""}
+    </div><p class="small" id="actMsg" style="margin:6px 0 0"></p>` : ""}
     <dl>${row("On the wall", esc(where))}${row("Added by", esc(p.added_by || ""))}${row("Directed by", esc((d.directors || []).join(", ")))}${row("Starring", esc((d.cast || []).join(", ")))}${row("Released", esc(p.release_date || ""))}${row("Runtime", d.runtime ? Math.floor(d.runtime / 60) + "h " + d.runtime % 60 + "m" : "")}${row("Box office", d.revenue ? money(d.revenue) : "")}</dl>
     <div class="row">${d.imdb_id ? `<a class="imdb" href="https://www.imdb.com/title/${esc(d.imdb_id)}/" target="_blank" rel="noopener">IMDb</a>` : ""}
-    ${p.poster_path ? `<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)" href="${IMG}original${esc(p.poster_path)}" target="_blank" rel="noopener">Full-size image</a>` : ""}
-    ${EDIT ? `<button class="btn del" id="rm" type="button">Remove from wall</button>` : ""}</div></div></div>`;
-  if (EDIT) $("rm").onclick = async () => {
+    ${pp ? `<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)" href="${IMG}original${esc(pp)}" target="_blank" rel="noopener">Full-size image</a>` : ""}
+    ${EDIT ? `<button class="btn del" id="rm" type="button">Remove from wall</button>` : ""}</div></div></div>
+    <div id="optWrap"></div>`;
+  if (!EDIT) return;
+  const msg = t => { const m = $("actMsg"); if (m) m.textContent = t; };
+  box.querySelectorAll("[data-st]").forEach(b => b.onclick = async () => {
+    const st = p.status === b.dataset.st ? "review" : b.dataset.st; // tap again to undo
+    b.disabled = true;
+    try { await rpc("ww_set_status", { p_id: p.id, p_status: st }); p.status = st; draw(); openCard(p.id); }
+    catch (err) { b.disabled = false; msg(err.message); }
+  });
+  if ($("altBtn")) $("altBtn").onclick = async () => {
+    try { await rpc("ww_set_print", { p_id: p.id, p_path: p.alt_path }); await load(); openCard(p.id); } catch (err) { msg(err.message); }
+  };
+  $("optBtn").onclick = () => showOptions(p);
+  $("rm").onclick = async () => {
     const b = $("rm"); if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = "Tap again to remove"; return; }
     try { await rpc("ww_remove", { p_id: p.id }); closeCard(); await load(); } catch (err) { b.textContent = err.message; }
+  };
+}
+
+// every English poster for the movie, biggest first; tap one to make it the poster
+const optCache = new Map();
+async function showOptions(p) {
+  const wrap = $("optWrap");
+  wrap.innerHTML = '<h2 style="margin-top:18px">Other options</h2><p class="small">Loading posters from TMDB…</p>';
+  wrap.scrollIntoView({ behavior: "smooth", block: "start" });
+  let list = optCache.get(p.tmdb_id);
+  if (!list) {
+    const r = await sb.functions.invoke("tmdb", { body: { action: "images", q: p.tmdb_id } });
+    if (r.error || !Array.isArray(r.data)) { wrap.innerHTML = '<p class="small">Couldn\'t load the options. Try again.</p>'; return; }
+    list = r.data; optCache.set(p.tmdb_id, list);
+  }
+  const cur = pathOf(p);
+  wrap.innerHTML = `<h2 style="margin-top:18px">Other options</h2><p class="small" style="margin:-6px 0 0">${list.length} English posters, biggest first. Look for the one with the credits block at the bottom. Red = under 1500 wide. Tap one to use it.</p>
+    <div id="opts">${list.map((o, i) => `<button type="button" data-i="${i}" class="${o.path === cur ? "cur" : ""}"><img src="${IMG}w185${esc(o.path)}" alt="" loading="lazy"><span class="${o.w < 1500 ? "low" : ""}">${o.w}×${o.h}${o.path === cur ? " · current" : o.path === p.alt_path ? " · alt" : ""}</span></button>`).join("")}</div>`;
+  $("opts").onclick = async e => {
+    const b = e.target.closest("button[data-i]"); if (!b) return;
+    const o = list[+b.dataset.i]; if (o.path === cur) return;
+    b.disabled = true;
+    try { await rpc("ww_set_print", { p_id: p.id, p_path: o.path }); await load(); await openCard(p.id); }
+    catch (err) { b.disabled = false; wrap.querySelector("p").textContent = err.message; }
   };
 }
 
