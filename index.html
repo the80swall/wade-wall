@@ -366,7 +366,7 @@ function draw(highlight) {
 
 function drawPlan() {
   const F = frame();
-  $("planNote").textContent = (F.walled ? `Measured from the wall's top-left corner (left edge and ceiling line) to each poster's top-left corner. The grid starts ${ft(F.ox)} in from the left and ${ft(F.oy)} down.` : `Measured from the grid's top-left corner to each poster's top-left corner. Enter the wall size to get measurements from the wall edges.`) + ` Spacers: ${ft(W.gap)}. Pieces can run up to ${CUT_TOL} in over the ${ft(POSTER_W)} × ${ft(POSTER_H)} cut size, which adds at most ${ft(W.cols * CUT_TOL)} across a full row, so set each poster against its spacers.`;
+  $("planNote").textContent = (F.walled ? `Measured from the wall's top-left corner (left edge and ceiling line) to each poster's top-left corner. The grid starts ${ft(F.ox)} from the left and ${ft(F.oy)} down.` : `Measured from the grid's top-left corner to each poster's top-left corner. Enter the wall size to get measurements from the wall edges.`) + ` Spacers: ${ft(W.gap)}. Pieces can run up to ${CUT_TOL} in over the ${ft(POSTER_W)} × ${ft(POSTER_H)} cut size, which adds at most ${ft(W.cols * CUT_TOL)} across a full row, so set each poster against its spacers.`;
   let h = "<tr><th>#</th><th>Row</th><th>Col</th><th>From left</th><th>From top</th><th>Movie</th><th>Year</th></tr>";
   slots.forEach((p, i) => { const { r, c, x, y } = slotXY(i); h += `<tr><td class="n">${i + 1}</td><td>${r + 1}</td><td>${c + 1}</td><td>${ft(x + F.ox)}</td><td>${ft(y + F.oy)}</td><td>${p ? esc(p.title) : '<span class="n">empty</span>'}</td><td>${p ? yr(p.release_date) : ""}</td></tr>`; });
   $("plan").innerHTML = h;
