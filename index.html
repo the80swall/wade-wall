@@ -175,18 +175,7 @@ main.layout{padding-top:8px;gap:20px}
     </div>
     <div class="card set" id="setCard" hidden>
       <h2>Wall setup</h2>
-      <label style="margin-bottom:10px">Poster size
-        <select id="sSize" style="width:100%">
-          <option value="8x12">8 × 12 in</option>
-          <option value="8x12.125">8 × 12⅛ in (compact)</option>
-          <option value="9.375x14.25">9⅜ × 14¼ in (mid)</option>
-          <option value="11.75x17.875">11¾ × 17⅞ in (large)</option>
-          <option value="custom">Custom…</option>
-        </select></label>
-      <div class="row" id="customRow" hidden style="margin-bottom:10px">
-        <label>Poster W (in)<input id="sPW" type="number" min="1" max="60" step="0.125"></label>
-        <label>Poster H (in)<input id="sPH" type="number" min="1" max="60" step="0.125"></label>
-      </div>
+      <p class="small" style="margin:0 0 10px">Posters are <b style="color:var(--ink)">10½ × 15¾ in</b>, the acrylic cut size.</p>
       <div class="row">
         <label>Wall W (in)<input id="sWW" type="number" min="0" max="1200" step="0.25" placeholder="?"></label>
         <label>Wall H (in)<input id="sWH" type="number" min="0" max="1200" step="0.25" placeholder="?"></label>
@@ -206,8 +195,8 @@ main.layout{padding-top:8px;gap:20px}
       <h2>Cutting</h2>
       <div class="row">
         <label>Sheet W (in)<input id="kSW" type="number" min="6" max="120" step="0.25" value="48"></label>
-        <label>Sheet H (in)<input id="kSH" type="number" min="6" max="120" step="0.25" value="48"></label>
-        <label>Kerf (in)<input id="kK" type="number" min="0" max="0.5" step="0.01" value="0.09"></label>
+        <label>Sheet H (in)<input id="kSH" type="number" min="6" max="120" step="0.25" value="96"></label>
+        <label>Kerf (in)<input id="kK" type="number" min="0" max="0.5" step="0.005" value="0.125"></label>
       </div>
       <div id="yield" style="margin-top:10px"></div>
     </div>
@@ -252,6 +241,8 @@ let EDIT = false;
 
 let W = null, P = [], slots = [], deck = [];
 const N = () => W.cols * W.rows;
+// Every poster is cut to this size (acrylic, cut tolerance +0.09/-0 in). The wall's stored size is ignored.
+const POSTER_W = 10.5, POSTER_H = 15.75, CUT_TOL = 0.09;
 const inch = n => {
   const v = Math.round(n * 8) / 8, ft = Math.floor(v / 12), r = v - ft * 12;
   const frac = r => { const w = Math.floor(r), f = r - w; const m = {0:"",0.125:"⅛",0.25:"¼",0.375:"⅜",0.5:"½",0.625:"⅝",0.75:"¾",0.875:"⅞"}[f] ?? ""; return (w || !m ? w : "") + m; };
@@ -271,7 +262,7 @@ const byDate = (a, b) => (a.release_date || "9999").localeCompare(b.release_date
 async function load(highlight) {
   const w = await sb.from("ww_walls").select("id,slug,name,cols,rows,poster_w,poster_h,gap,wall_w,wall_h,auto_sort,photo_url,corners").eq("slug", SLUG).maybeSingle();
   if (w.error || !w.data) { $("status").textContent = "Couldn't find this wall. Check the link."; return; }
-  W = w.data; ["cols","rows"].forEach(k => W[k] = +W[k]); ["poster_w","poster_h","gap"].forEach(k => W[k] = +W[k]); ["wall_w","wall_h"].forEach(k => W[k] = W[k] == null ? null : +W[k]);
+  W = w.data; ["cols","rows"].forEach(k => W[k] = +W[k]); W.gap = +W.gap; W.poster_w = POSTER_W; W.poster_h = POSTER_H; ["wall_w","wall_h"].forEach(k => W[k] = W[k] == null ? null : +W[k]);
   const p = await sb.from("ww_posters").select("*").eq("wall_id", W.id);
   if (p.error) { $("status").textContent = "Couldn't load the posters. Try refreshing."; return; }
   P = p.data;
@@ -366,10 +357,8 @@ function draw(highlight) {
   $("tools").hidden = false;
   $("autoBtn").hidden = !EDIT || W.auto_sort;
   // settings
-  $("sCols").value = W.cols; $("sRows").value = W.rows; $("sPW").value = W.poster_w; $("sPH").value = W.poster_h;
+  $("sCols").value = W.cols; $("sRows").value = W.rows;
   $("sWW").value = W.wall_w ?? ""; $("sWH").value = W.wall_h ?? "";
-  const sz = W.poster_w + "x" + W.poster_h; $("sSize").value = [...$("sSize").options].some(o => o.value === sz) ? sz : "custom";
-  $("customRow").hidden = $("sSize").value !== "custom";
   $("sGap").value = String(W.gap); if ($("sGap").value !== String(W.gap)) { $("sGap").add(new Option(W.gap)); $("sGap").value = String(W.gap); }
   preview(); drawYield();
   drawPlan();
@@ -377,7 +366,7 @@ function draw(highlight) {
 
 function drawPlan() {
   const F = frame();
-  $("planNote").textContent = (F.walled ? `Measured from the wall's top-left corner (left edge and ceiling line) to each poster's top-left corner. The grid starts ${ft(F.ox)} in from the left and ${ft(F.oy)} down.` : `Measured from the grid's top-left corner to each poster's top-left corner. Enter the wall size to get measurements from the wall edges.`) + ` Spacers: ${ft(W.gap)}.`;
+  $("planNote").textContent = (F.walled ? `Measured from the wall's top-left corner (left edge and ceiling line) to each poster's top-left corner. The grid starts ${ft(F.ox)} from the left and ${ft(F.oy)} down.` : `Measured from the grid's top-left corner to each poster's top-left corner. Enter the wall size to get measurements from the wall edges.`) + ` Spacers: ${ft(W.gap)}. Pieces can run up to ${CUT_TOL} in over the ${ft(POSTER_W)} × ${ft(POSTER_H)} cut size, which adds at most ${ft(W.cols * CUT_TOL)} across a full row, so set each poster against its spacers.`;
   let h = "<tr><th>#</th><th>Row</th><th>Col</th><th>From left</th><th>From top</th><th>Movie</th><th>Year</th></tr>";
   slots.forEach((p, i) => { const { r, c, x, y } = slotXY(i); h += `<tr><td class="n">${i + 1}</td><td>${r + 1}</td><td>${c + 1}</td><td>${ft(x + F.ox)}</td><td>${ft(y + F.oy)}</td><td>${p ? esc(p.title) : '<span class="n">empty</span>'}</td><td>${p ? yr(p.release_date) : ""}</td></tr>`; });
   $("plan").innerHTML = h;
@@ -486,21 +475,17 @@ $("printBtn").addEventListener("click", () => window.print());
 $("saveSet").addEventListener("click", async () => {
   const f = setupValues();
   const v = { p_cols: f.cols, p_rows: f.rows, p_gap: f.gap, p_poster_w: f.pw, p_poster_h: f.ph, p_wall_w: f.ww || null, p_wall_h: f.wh || null };
-  if (![v.p_cols, v.p_rows, v.p_poster_w, v.p_poster_h].every(x => x > 0)) { $("setMsg").textContent = "Poster size and grid need numbers, and the wall has to fit at least one poster."; return; }
+  if (![v.p_cols, v.p_rows].every(x => x > 0)) { $("setMsg").textContent = "The grid needs numbers, and the wall has to fit at least one poster."; return; }
   try { await rpc("ww_set_size", v); $("setMsg").textContent = "Saved."; await load(); }
   catch (err) { $("setMsg").textContent = err.message; }
 });
 
-function sizeVals() {
-  const v = $("sSize").value;
-  if (v === "custom") return [+$("sPW").value, +$("sPH").value];
-  return v.split("x").map(Number);
-}
 function setupValues() {
-  const [pw, ph] = sizeVals(), gap = +$("sGap").value, ww = +$("sWW").value || 0, wh = +$("sWH").value || 0, mar = Math.max(0, +$("sMar").value || 0);
+  const pw = POSTER_W, ph = POSTER_H, gap = +$("sGap").value, ww = +$("sWW").value || 0, wh = +$("sWH").value || 0, mar = Math.max(0, +$("sMar").value || 0);
   let cols = +$("sCols").value, rows = +$("sRows").value, fit = false;
   if (ww > 0 && wh > 0 && pw > 0 && ph > 0) {
-    cols = Math.floor((ww - 2 * mar + gap) / (pw + gap)); rows = Math.floor((wh - 2 * mar + gap) / (ph + gap)); fit = true;
+    // fit at the largest allowed piece so oversize cuts still clear the margins
+    cols = Math.floor((ww - 2 * mar + gap) / (pw + CUT_TOL + gap)); rows = Math.floor((wh - 2 * mar + gap) / (ph + CUT_TOL + gap)); fit = true;
   }
   return { pw, ph, gap, ww, wh, mar, cols, rows, fit };
 }
@@ -508,14 +493,14 @@ function preview() {
   const f = setupValues();
   $("sCols").disabled = $("sRows").disabled = f.fit;
   if (f.fit) { $("sCols").value = f.cols; $("sRows").value = f.rows; }
-  if (!(f.cols > 0 && f.rows > 0 && f.pw > 0 && f.ph > 0)) { $("preview").textContent = "That poster size doesn't fit the wall."; return; }
+  if (!(f.cols > 0 && f.rows > 0 && f.pw > 0 && f.ph > 0)) { $("preview").textContent = "The wall is too small for a poster."; return; }
   const gw = f.cols * f.pw + (f.cols - 1) * f.gap, gh = f.rows * f.ph + (f.rows - 1) * f.gap, n = f.cols * f.rows;
   const over = Math.max(0, P.length - n);
   $("preview").innerHTML = `<b>${f.cols} × ${f.rows} = ${n} posters</b>, grid ${ft(gw)} × ${ft(gh)}` +
     (f.fit ? `, margins ${ft((f.ww - gw) / 2)} sides, ${ft((f.wh - gh) / 2)} top and bottom` : "") +
     (P.length ? `. ${Math.min(P.length, n)} of the ${P.length} movies fit` + (over ? `, ${over} go on deck` : "") : "") + ".";
 }
-["sSize","sPW","sPH","sWW","sWH","sGap","sCols","sRows","sMar"].forEach(id => $(id).addEventListener("input", () => { $("customRow").hidden = $("sSize").value !== "custom"; preview(); }));
+["sWW","sWH","sGap","sCols","sRows","sMar"].forEach(id => $(id).addEventListener("input", preview));
 
 // sheet yield: best upright grid plus a rotated strip, trying every split
 function yieldFor(pw, ph, sw, sh, k) {
@@ -530,20 +515,12 @@ function yieldFor(pw, ph, sw, sh, k) {
   }
   return best;
 }
-const PRESETS = [[8, 12], [8, 12.125], [9.375, 14.25], [11.75, 17.875]];
 function drawYield() {
   if (!W) return;
   const sw = +$("kSW").value, sh = +$("kSH").value, k = +$("kK").value || 0;
-  const sizes = PRESETS.some(([a, b]) => a === W.poster_w && b === W.poster_h) ? PRESETS : [...PRESETS, [W.poster_w, W.poster_h]];
-  const ww = W.wall_w, wh = W.wall_h, mar = Math.max(0, +$("sMar").value || 0);
-  let h = `<table><tr><th>Size</th><th>Per sheet</th><th>On wall</th><th>Sheets</th></tr>`;
-  sizes.forEach(([a, b]) => {
-    const per = yieldFor(a, b, sw, sh, k);
-    const n = ww && wh ? Math.max(0, Math.floor((ww - 2 * mar + W.gap) / (a + W.gap))) * Math.max(0, Math.floor((wh - 2 * mar + W.gap) / (b + W.gap))) : (a === W.poster_w && b === W.poster_h ? N() : null);
-    const cur = a === W.poster_w && b === W.poster_h;
-    h += `<tr${cur ? ' style="color:var(--gold)"' : ""}><td>${ft(a)} × ${ft(b)}</td><td>${per}</td><td>${n ?? "?"}</td><td>${n && per ? Math.ceil(n / per) : "?"}</td></tr>`;
-  });
-  $("yield").innerHTML = h + `</table><p class="small" style="margin:6px 0 0">Straight saw cuts with ${k} in kerf, mixing upright and rotated pieces for the best count. "On wall" uses the wall size once it's entered.</p>`;
+  const per = yieldFor(POSTER_W + CUT_TOL, POSTER_H + CUT_TOL, sw, sh, k), n = N();
+  $("yield").innerHTML = `<table><tr><th>Size</th><th>Per sheet</th><th>On wall</th><th>Sheets</th></tr><tr style="color:var(--gold)"><td>${ft(POSTER_W)} × ${ft(POSTER_H)}</td><td>${per}</td><td>${n}</td><td>${per ? Math.ceil(n / per) : "?"}</td></tr></table>` +
+    `<p class="small" style="margin:6px 0 0">Straight saw cuts with ${k} in kerf, mixing upright and rotated pieces for the best count. Counted at the largest allowed piece, ${POSTER_W + CUT_TOL} × ${POSTER_H + CUT_TOL} in (cut tolerance +${CUT_TOL}/-0).</p>`;
 }
 ["kSW","kSH","kK"].forEach(id => $(id).addEventListener("input", drawYield));
 if (params.get("cut") === "1") $("cutCard").hidden = false;
