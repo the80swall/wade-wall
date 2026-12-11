@@ -124,3 +124,21 @@ grant execute on function public.ww_check_key(text,text), public.ww_add(text,tex
   public.ww_set_auto(text,text), public.ww_set_size(text,text,int,int,numeric,numeric,numeric,numeric,numeric) to anon, authenticated;
 
 insert into public.ww_walls (slug, name) values ('wade', 'Wade''s Poster Wall');
+
+-- 2026-12-11: rows/cols are computed from the wall size, gap and borders (border_x = each side, border_y = top and bottom).
+alter table public.ww_walls add column if not exists border_x numeric, add column if not exists border_y numeric;
+grant select (border_x, border_y) on public.ww_walls to anon, authenticated;
+create or replace function public.ww_set_setup(p_slug text, p_key text, p_cols int, p_rows int, p_gap numeric, p_wall_w numeric, p_wall_h numeric, p_border_x numeric, p_border_y numeric)
+returns void language plpgsql security definer set search_path = public as $$
+declare w public.ww_walls;
+begin
+  w := public.ww_wall_for(p_slug, p_key);
+  update public.ww_walls set cols = least(30, greatest(1, p_cols)), rows = least(30, greatest(1, p_rows)),
+    gap = least(6, greatest(0, p_gap)),
+    wall_w = least(1200, greatest(12, p_wall_w)), wall_h = least(1200, greatest(12, p_wall_h)),
+    border_x = least(120, greatest(0, p_border_x)), border_y = least(120, greatest(0, p_border_y))
+  where id = w.id;
+  update public.ww_posters set pos = null where wall_id = w.id and pos >= least(30, greatest(1, p_cols)) * least(30, greatest(1, p_rows));
+end $$;
+revoke execute on function public.ww_set_setup(text,text,int,int,numeric,numeric,numeric,numeric,numeric) from public;
+grant execute on function public.ww_set_setup(text,text,int,int,numeric,numeric,numeric,numeric,numeric) to anon, authenticated;
