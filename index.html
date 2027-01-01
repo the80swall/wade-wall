@@ -142,12 +142,15 @@ main.layout{padding-top:8px;gap:20px}
 .pq.good{border-color:#2f6b3d}.pq.good b{color:#7fd493}.pq.okay{border-color:#6e5a1f}.pq.okay b{color:var(--gold)}.pq.bad{border-color:#7a2a2d}.pq.bad b{color:#ff9a9a}
 .pq .warn{display:block;color:#ff9a9a;margin-top:2px}
 #needList{columns:220px;column-gap:24px;font-size:14px;margin:0;padding-left:18px}
-/* print res mode: check / ! / x in the top-left corner */
+/* print status marks, top-left corner: green check = printed, yellow caution = iffy resolution, red x = not recommended. No mark = good to print, not printed yet */
 .t .prb{display:none;position:absolute;top:4%;left:5%;width:clamp(14px,22%,28px);aspect-ratio:1;border-radius:50%;align-items:center;justify-content:center;font:700 clamp(9px,1.1vw,15px)/1 Inter,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.7);pointer-events:none;background:#555;color:#fff}
-.printres .t .prb{display:flex}
-.prb.good{background:#3fae5a}.prb.okay{background:var(--gold);color:#1b1404}.prb.bad{background:var(--red)}
+.marks .t .prb:not(.ready):not(.wait){display:flex}
+.prb.printed{background:#3fae5a}.prb.no{background:var(--red)}
+.t .prb.iffy{background:#ffd21f;color:#1b1404;border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);width:clamp(17px,27%,34px);align-items:flex-end;padding-bottom:1%;box-shadow:none;filter:none}
+.lm{display:inline-block;min-width:1.4em;font-weight:700}.lm.iffy{color:#ffd21f}.lm.no{color:#ff9a9a}.lm.ready{color:var(--mute)}
+#leftList{list-style:none;margin:0;padding:0;font-size:14px}#leftList li{padding:5px 0;border-bottom:1px solid var(--line)}
 .counts .c-bad{color:#ff9a9a}
-@media print{.t .bdg,.t .prb{display:none!important}#needBand{display:none!important}}
+@media print{#leftBand{display:none!important}.t .bdg,.t .prb{display:none!important}#needBand{display:none!important}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -169,7 +172,7 @@ main.layout{padding-top:8px;gap:20px}
         <button class="btn sm" id="fitBtn" type="button">Fit screen</button>
         <button class="btn sm" id="fitWBtn" type="button">Fit width</button>
         <button class="btn sm" id="revBtn" type="button" aria-pressed="false" title="Show which posters are locked, questionable or still to download">Review</button>
-        <button class="btn sm" id="presBtn" type="button" aria-pressed="false" title="Check each poster's resolution for the 10.5 x 15.75 in print">Print res</button>
+        <button class="btn sm" id="presBtn" type="button" aria-pressed="false" title="Show which posters are printed, iffy or not recommended">Print status</button>
         <div class="counts" id="counts" style="flex-basis:100%"></div>
         <div class="counts" id="presCounts" style="flex-basis:100%" hidden></div>
       </div>
@@ -189,6 +192,11 @@ main.layout{padding-top:8px;gap:20px}
       <h2>On deck</h2>
       <p class="small" style="margin:-6px 0 10px">Movies that don't have a spot yet. Drag one onto the wall, or drag a wall poster here to take it down.</p>
       <div id="deck"><span id="deckEmpty">Nothing waiting. Every movie has a spot.</span></div>
+    </div>
+    <div id="leftBand" style="margin-top:26px">
+      <h2>Left to print</h2>
+      <p class="small" style="margin:-6px 0 10px" id="leftNote"></p>
+      <ul id="leftList"></ul>
     </div>
     <div id="needBand" style="margin-top:26px">
       <h2>Poster checklist</h2>
@@ -329,7 +337,7 @@ function tileInner(p, sz = "w342") {
   const b = p.downloaded_path ? `<span class="bdg dl" aria-label="Downloaded for printing">D</span>`
     : BADGE[p.status] ? `<span class="bdg ${p.status}" aria-label="${STATUS[p.status]}">${BADGE[p.status]}</span>` : "";
   return (pathOf(p) ? `<img src="${IMG}${sz}${esc(pathOf(p))}" alt="${esc(p.title)} (${yr(p.release_date)})" loading="lazy" draggable="false">`
-    : `<span class="nm">${esc(p.title)}<br>${yr(p.release_date)}</span>`) + b + (pathOf(p) ? `<span class="prb" data-path="${esc(pathOf(p))}">…</span>` : "");
+    : `<span class="nm">${esc(p.title)}<br>${yr(p.release_date)}</span>`) + b + (pathOf(p) ? `<span class="prb wait" data-mark="${p.id}"></span>` : "");
 }
 
 let IMGSZ = "w342";
@@ -381,8 +389,8 @@ setWide(VIEW.wide);
 function setReview(on) { VIEW.review = on; $("wall").classList.toggle("review", on); $("revBtn").classList.toggle("on", on); $("revBtn").setAttribute("aria-pressed", String(on)); }
 $("revBtn").addEventListener("click", () => { setReview(!VIEW.review); saveView(); });
 setReview(!!VIEW.review);
-function setPres(on) { VIEW.pres = on; $("wall").classList.toggle("printres", on); $("presBtn").classList.toggle("on", on); $("presBtn").setAttribute("aria-pressed", String(on)); $("presCounts").hidden = !on; if (on) fillPres(); }
-$("presBtn").addEventListener("click", () => { setPres(!VIEW.pres); saveView(); });
+function setPres(on) { VIEW.marks = on; $("main").classList.toggle("marks", on); $("presBtn").classList.toggle("on", on); $("presBtn").setAttribute("aria-pressed", String(on)); $("presCounts").hidden = !on; }
+$("presBtn").addEventListener("click", () => { setPres(!VIEW.marks); saveView(); });
 let rzT; addEventListener("resize", () => { clearTimeout(rzT); rzT = setTimeout(sizeWall, 80); });
 
 function draw(highlight) {
@@ -411,7 +419,7 @@ function draw(highlight) {
   $("status").textContent = `${filled} of ${N()} spots filled` + (deck.length ? `, ${deck.length} on deck` : "") + `. ` + (W.auto_sort ? "Sorted by release date." : "Custom order.");
   const cnt = s => P.filter(p => p.status === s).length;
   $("counts").innerHTML = `<span class="c-locked"><b>${cnt("locked")}</b> locked</span><span><b>${cnt("review")}</b> to review</span><span class="c-q"><b>${cnt("questionable")}</b> questionable</span><span class="c-need"><b>${cnt("needed")}</b> still to download</span><span class="c-locked"><b>${P.filter(p => p.downloaded_path).length}</b> downloaded (D, art locked)</span>`;
-  if (VIEW.pres) fillPres();
+  fillMarks();
   const need = P.filter(p => p.status === "needed").sort(byDate);
   $("needList").innerHTML = need.length ? need.map(p => `<li><a href="#" data-pid="${p.id}">${esc(p.title)}</a> <span class="small">${yr(p.release_date)}</span></li>`).join("") : '<li class="small" style="list-style:none">Nothing left to download.</li>';
   $("cap").textContent = EDIT ? "Tap a poster for details or to remove it. Drag a poster onto another spot to swap them." : "Tap a poster for details.";
@@ -693,22 +701,43 @@ function printCheckHtml(w, h) {
   return `<div class="pq ${tier}">Print check: <b>${label}</b><br>${w} × ${h} px, about ${Math.round(dpi)} dpi at 10.5 × 15.75 in${warn}</div>`;
 }
 
-// fill the wall's print res badges (measures each full-size image once, cached)
-let presRun = 0;
-async function fillPres() {
-  const run = ++presRun, mark = { good: "✓", okay: "!", bad: "✗" }, name = { good: "Good", okay: "Acceptable", bad: "Look for a better option" };
-  const tally = { good: 0, okay: 0, bad: 0 }, badges = [...$("wall").querySelectorAll(".prb")];
-  $("presCounts").textContent = "Measuring full-size images…";
-  await Promise.all(badges.map(async el => {
-    try {
-      const { w, h } = await measure(el.dataset.path), { dpi, tier } = printTier(w, h);
-      tally[tier]++; el.className = "prb " + tier; el.textContent = mark[tier];
-      el.parentElement.title = el.parentElement.title.replace(/ \| .*$/, "") + ` | ${w} × ${h} px, ${Math.round(dpi)} dpi, ${name[tier]}`;
-    } catch (e) { el.textContent = "?"; }
-  }));
-  if (run !== presRun) return;
-  $("presCounts").innerHTML = `<span class="c-locked"><b>${tally.good}</b> good</span><span class="c-q"><b>${tally.okay}</b> acceptable</span><span class="c-bad"><b>${tally.bad}</b> look for better</span><span>at 10.5 × 15.75 in. ✓ 2000 × 3000+, ! 1000 × 1500+, ✗ below</span>`;
+// ---- print status: printed / ready / iffy / no ----
+// Nate's saved mark wins. With no saved mark (a new pick), the full-size image decides.
+const MARK = {
+  printed: { sym: "✓", name: "Printed" }, ready: { sym: "•", name: "Good to print" },
+  iffy: { sym: "!", name: "Iffy resolution" }, no: { sym: "✗", name: "Not recommended" },
+};
+const READY_DPI = 1900 / PRINT_W; // within 5% of 2000 px wide still counts as good to print
+async function markOf(p) {
+  if (MARK[p.print_mark]) return { mark: p.print_mark, note: p.print_note || "" };
+  if (!pathOf(p)) return { mark: "no", note: "No poster image yet" };
+  try {
+    const { w, h } = await measure(pathOf(p)), { dpi } = printTier(w, h);
+    return { mark: dpi >= READY_DPI - .01 ? "ready" : dpi >= OK_DPI - .01 ? "iffy" : "no", note: `${w} × ${h} px, about ${Math.round(dpi)} dpi` };
+  } catch (e) { return { mark: null, note: "Couldn't check the image" }; }
 }
+let markRun = 0;
+async function fillMarks() {
+  const run = ++markRun, all = await Promise.all([...P].sort(byDate).map(async p => ({ p, ...await markOf(p) })));
+  if (run !== markRun) return;
+  const n = { printed: 0, ready: 0, iffy: 0, no: 0 };
+  all.forEach(({ p, mark, note }) => {
+    if (mark) n[mark]++;
+    const el = document.querySelector(`.prb[data-mark="${p.id}"]`); if (!el || !mark) return;
+    el.className = "prb " + mark; el.textContent = MARK[mark].sym; el.setAttribute("aria-label", MARK[mark].name);
+    el.parentElement.title = `${p.title} (${yr(p.release_date)}) | ${MARK[mark].name}${note ? ": " + note : ""}`;
+  });
+  const left = all.filter(x => x.mark !== "printed");
+  // spots with nothing printable in them: empty ones plus the not-recommended picks
+  const need = Math.max(0, N() - (P.length - n.no)), most = Math.max(0, N() - (P.length - n.no - n.iffy));
+  const alt = `${need}` + (most > need ? `, or ${most} if you replace the iffy ones too` : "");
+  $("presCounts").innerHTML = `<span class="c-locked">✓ <b>${n.printed}</b> printed</span><span><b>${left.length}</b> left: <b>${n.ready}</b> good to print (no mark)</span><span class="c-q">⚠ <b>${n.iffy}</b> iffy resolution</span><span class="c-bad">✗ <b>${n.no}</b> not recommended</span><span>Alternates to pick: <b style="color:var(--ink)">${alt}</b></span>`;
+  $("leftNote").textContent = `${n.printed} printed, ${left.length} to go. Alternates to pick: ${alt}.`;
+  const order = { no: 0, iffy: 1, ready: 2 };
+  left.sort((a, b) => (order[a.mark] ?? 3) - (order[b.mark] ?? 3));
+  $("leftList").innerHTML = left.length ? left.map(({ p, mark, note }) => `<li><span class="lm ${mark || ""}">${mark ? { iffy: "⚠" }[mark] || MARK[mark].sym : "?"}</span><a href="#" data-pid="${p.id}">${esc(p.title)}</a> <span class="small">${mark ? MARK[mark].name : "Not checked"}${note ? ". " + esc(note) : ""}</span></li>`).join("") : "<li>Everything is printed.</li>";
+}
+$("leftList").addEventListener("click", e => { const a = e.target.closest("a[data-pid]"); if (!a) return; e.preventDefault(); openCard(+a.dataset.pid); });
 
 // ---- details sheet ----
 const cache = new Map();
@@ -727,14 +756,16 @@ async function openCard(pid) {
   }
   const si = slots.indexOf(p), where = si >= 0 ? (() => { const { r, c, x, y } = slotXY(si), F = frame(); return `Spot ${si + 1}: row ${r + 1}, column ${c + 1} (${ft(x + F.ox)} from left, ${ft(y + F.oy)} from top)`; })() : "On deck";
   const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
-  const pp = pathOf(p), dl = !!p.downloaded_path;
+  const pp = pathOf(p), dled = !!p.downloaded_path, printed = p.print_mark === "printed", dl = dled || printed; // dl = art is locked
   box.innerHTML = `<div class="sg">${pp ? `<img src="${IMG}w342${esc(pp)}" alt="${esc(p.title)} poster">` : "<div></div>"}<div>
     <h3>${esc(p.title)} <span style="color:var(--mute)">${yr(p.release_date)}</span></h3>
     ${d.tagline ? `<p class="tagline">${esc(d.tagline)}</p>` : ""}
-    <p class="stline">Poster status: <b>${STATUS[p.status] || p.status}</b>${p.status === "needed" ? " (showing TMDB's default poster)" : ""}${dl ? ", downloaded for printing" : ""}</p>
+    <p class="stline">Poster status: <b>${STATUS[p.status] || p.status}</b>${p.status === "needed" ? " (showing TMDB's default poster)" : ""}${printed ? ", printed" : dled ? ", downloaded for printing" : ""}</p>
+    ${p.print_mark && !printed ? `<p class="stline">Print status: <b>${MARK[p.print_mark].name}</b>${p.print_note ? ". " + esc(p.print_note) : ""}</p>` : ""}
     ${pp ? `<div class="pq" id="pq">Print check: measuring the full-size image…</div>` : ""}
-    ${EDIT && dl ? `<p class="small" style="margin:6px 0 0">Nate already downloaded this art for printing, so it's locked. Ask Nate if it needs to change.</p>` : ""}
-    ${EDIT && NATE ? `<div class="act"><button class="btn" id="dlBtn" type="button">${dl ? "Unlock (not downloaded)" : "Mark downloaded"}</button></div>` : ""}
+    ${EDIT && dl ? `<p class="small" style="margin:6px 0 0">${printed ? "This one is already printed, so it's locked." : "Nate already downloaded this art for printing, so it's locked."} Ask Nate if it needs to change.</p>` : ""}
+    ${EDIT && NATE ? `<div class="act"><button class="btn" id="dlBtn" type="button">${dled ? "Unlock (not downloaded)" : "Mark downloaded"}</button></div>
+    <div class="act">${Object.keys(MARK).map(k => `<button class="btn sm${p.print_mark === k ? " on" : ""}" data-mk="${k}" type="button">${MARK[k].sym} ${MARK[k].name}</button>`).join("")}</div><p class="small" id="mkMsg" style="margin:4px 0 0"></p>` : ""}
     ${EDIT && !dl ? `<div class="act">
       <button class="btn lock${p.status === "locked" ? " on" : ""}" data-st="locked" type="button">${p.status === "locked" ? "Locked in ✓" : "Lock it in"}</button>
       <button class="btn q${p.status === "questionable" ? " on" : ""}" data-st="questionable" type="button">Questionable</button>
@@ -751,8 +782,12 @@ async function openCard(pid) {
     .catch(() => { if (pqEl.isConnected) pqEl.textContent = "Print check: couldn't load the full-size image."; });
   if (!EDIT) return;
   if ($("dlBtn")) $("dlBtn").onclick = async () => {
-    try { await rpc("ww_set_downloaded", { p_id: p.id, p_on: !dl }); await load(); openCard(p.id); } catch (err) { $("dlBtn").textContent = err.message; }
+    try { await rpc("ww_set_downloaded", { p_id: p.id, p_on: !dled }); await load(); openCard(p.id); } catch (err) { $("dlBtn").textContent = err.message; }
   };
+  box.querySelectorAll("[data-mk]").forEach(b => b.onclick = async () => { // tap the current mark again to clear it
+    const k = p.print_mark === b.dataset.mk ? null : b.dataset.mk;
+    try { await rpc("ww_set_mark", { p_id: p.id, p_mark: k }); await load(); openCard(p.id); } catch (err) { $("mkMsg").textContent = err.message; }
+  });
   if (dl) return;
   const msg = t => { const m = $("actMsg"); if (m) m.textContent = t; };
   box.querySelectorAll("[data-st]").forEach(b => b.onclick = async () => {
@@ -805,7 +840,7 @@ async function showOptions(p) {
   $("mode").textContent = EDIT ? "Edit mode" : "View only";
   $("mode").classList.toggle("edit", EDIT);
   ["addCard", "setCard", "shareCard"].forEach(id => $(id).hidden = !EDIT);
-  setPres(!!VIEW.pres);
+  setPres(VIEW.marks !== false); // on unless someone turned it off
   await load();
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !drag) load(); });
 })();
