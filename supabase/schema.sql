@@ -227,3 +227,43 @@ begin
 end $$;
 revoke execute on function public.ww_set_downloaded(text,text,bigint,boolean) from public;
 grant execute on function public.ww_set_downloaded(text,text,bigint,boolean) to anon, authenticated;
+
+-- 2027-01-01: print status marks. print_mark: printed (green check), ready (good to print, no mark on the wall),
+-- iffy (yellow caution), no (red x). null = the page decides from the image's resolution.
+-- Printed posters are locked like downloaded ones. Choosing different art clears the mark.
+alter table public.ww_posters
+  add column if not exists print_mark text check (print_mark in ('printed','ready','iffy','no')),
+  add column if not exists print_note text;
+create or replace function public.ww_locked_check(p_wall bigint, p_id bigint)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from public.ww_posters where id = p_id and wall_id = p_wall and print_mark = 'printed') then
+    raise exception 'Already printed. Ask Nate if it needs to change.';
+  end if;
+  if exists (select 1 from public.ww_posters where id = p_id and wall_id = p_wall and downloaded_path is not null) then
+    raise exception 'Already downloaded for printing. Ask Nate to unlock it.';
+  end if;
+end $$;
+create or replace function public.ww_set_print(p_slug text, p_key text, p_id bigint, p_path text)
+returns void language plpgsql security definer set search_path = public as $$
+declare w public.ww_walls;
+begin
+  w := public.ww_wall_for(p_slug, p_key);
+  perform public.ww_locked_check(w.id, p_id);
+  if p_path !~ '^/[A-Za-z0-9]+\.(jpg|png)$' then raise exception 'Bad poster path'; end if;
+  update public.ww_posters
+     set alt_path = case when coalesce(print_path, poster_path) is distinct from p_path then coalesce(print_path, poster_path) else alt_path end,
+         print_path = p_path, status = 'review', print_mark = null, print_note = null
+   where id = p_id and wall_id = w.id;
+end $$;
+create or replace function public.ww_set_mark(p_slug text, p_key text, p_id bigint, p_mark text, p_note text default null)
+returns void language plpgsql security definer set search_path = public as $$
+declare w public.ww_walls;
+begin
+  w := public.ww_wall_for(p_slug, p_key);
+  if p_mark is not null and p_mark not in ('printed','ready','iffy','no') then raise exception 'Bad mark'; end if;
+  update public.ww_posters set print_mark = p_mark, print_note = nullif(left(trim(p_note), 200), '')
+   where id = p_id and wall_id = w.id;
+end $$;
+revoke execute on function public.ww_set_mark(text,text,bigint,text,text) from public;
+grant execute on function public.ww_set_mark(text,text,bigint,text,text) to anon, authenticated;
